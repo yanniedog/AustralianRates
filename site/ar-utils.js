@@ -106,6 +106,11 @@
     }
 
     function formatDepositTier(value, minValue, maxValue) {
+        var raw = asText(value);
+        // These two CDR tier keys encode open-ended bands with a placeholder ceiling.
+        if (raw === '$500k-$1000000.0m' || raw === '$500k-$1000000m') return '$500k+';
+        if (raw === '$2.0m-$1000000.0m' || raw === '$2m-$1000000m') return 'Over $2m';
+
         var min = Number(minValue);
         var max = Number(maxValue);
         var hasMin = Number.isFinite(min);
@@ -116,7 +121,6 @@
             if (hasMax) return 'Up to ' + compactAmount(max);
         }
 
-        var raw = asText(value);
         if (!raw) return '';
         if (raw.toLowerCase() === 'all') return 'All balances';
 
