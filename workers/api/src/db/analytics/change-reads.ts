@@ -245,9 +245,18 @@ export async function queryAnalyticsRateChanges(
     typeof input.windowStartDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.windowStartDate)
       ? input.windowStartDate
       : null
+  // Interest-rate moves only (exclude fee/comparison/balance-only rate_change events).
+  const interestSql = (alias: string) => `
+    json_extract(${alias}.change_json, '$.interest_rate.from') IS NOT NULL
+    AND json_extract(${alias}.change_json, '$.interest_rate.to') IS NOT NULL
+    AND CAST(json_extract(${alias}.change_json, '$.interest_rate.to') AS REAL)
+      != CAST(json_extract(${alias}.change_json, '$.interest_rate.from') AS REAL)
+  `
   const countSql = windowStart
-    ? `SELECT COUNT(*) AS total FROM ${config.eventsTable} WHERE event_type = 'rate_change' AND collection_date >= ?`
-    : `SELECT COUNT(*) AS total FROM ${config.eventsTable} WHERE event_type = 'rate_change'`
+    ? `SELECT COUNT(*) AS total FROM ${config.eventsTable} e
+       WHERE e.event_type = 'rate_change' AND e.collection_date >= ? AND ${interestSql('e')}`
+    : `SELECT COUNT(*) AS total FROM ${config.eventsTable} e
+       WHERE e.event_type = 'rate_change' AND ${interestSql('e')}`
   const countResult = windowStart
     ? await db.prepare(countSql).bind(windowStart).first<{ total: number }>()
     : await db.prepare(countSql).first<{ total: number }>()
@@ -261,6 +270,7 @@ export async function queryAnalyticsRateChanges(
             LAG(e.parsed_at) OVER (PARTITION BY e.series_key ORDER BY e.collection_date ASC, e.parsed_at ASC) AS previous_changed_at
           FROM ${config.eventsTable} e
           WHERE e.event_type = 'rate_change'
+            AND ${interestSql('e')}
         )
         SELECT
           ordered.parsed_at AS changed_at,

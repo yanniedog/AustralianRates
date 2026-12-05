@@ -1,14 +1,6 @@
 (function () {
     'use strict';
 
-    var esc = window._arEsc || function (v) {
-        return String(v == null ? '' : v)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
-    };
-
     var DATASETS = {
         home_loans: { label: 'Home loans', path: '/api/home-loan-rates/changes' },
         savings: { label: 'Savings', path: '/api/savings-rates/changes' },
@@ -16,6 +8,8 @@
     };
 
     var ROW_LIMIT = 1000;
+    var RBA_TIMEOUT_MS = 4000;
+    var loadGeneration = 0;
 
     function bodyAttr(name, fallback) {
         var body = document.body;
@@ -33,12 +27,14 @@
     }
 
     function fmtRate(value) {
+        if (value == null || value === '') return '—';
         var n = Number(value);
         if (!Number.isFinite(n)) return '—';
         return n.toFixed(2) + '%';
     }
 
     function fmtBps(value) {
+        if (value == null || value === '') return '—';
         var n = Number(value);
         if (!Number.isFinite(n)) return '—';
         var rounded = Math.round(n * 10) / 10;
@@ -52,13 +48,37 @@
         return s.length >= 10 ? s.slice(0, 10) : s;
     }
 
+    function melbourneYmd(date) {
+        try {
+            return new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Australia/Melbourne',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+            }).format(date || new Date());
+        } catch (_err) {
+            return ymd((date || new Date()).toISOString());
+        }
+    }
+
+    function addDaysYmd(isoDate, days) {
+        var date = new Date(String(isoDate) + 'T00:00:00.000Z');
+        date.setUTCDate(date.getUTCDate() + days);
+        return date.toISOString().slice(0, 10);
+    }
+
+    function localWindowStart(windowDays) {
+        return addDaysYmd(melbourneYmd(new Date()), -(windowDays - 1));
+    }
+
     function origin() {
         return window.location.origin || 'https://www.australianrates.com';
     }
 
-    function changesUrl(apiPath, windowDays) {
+    function changesUrl(apiPath, windowDays, windowStart) {
         var url = new URL(apiPath, origin());
         url.searchParams.set('window_days', String(windowDays));
+        url.searchParams.set('window_start', String(windowStart));
         url.searchParams.set('limit', String(ROW_LIMIT));
         url.searchParams.set('offset', '0');
         return url.toString();
@@ -68,15 +88,43 @@
         return new URL('/api/home-loan-rates/rba/history', origin()).toString();
     }
 
-    async function fetchJson(url) {
-        var res = await fetch(url, { cache: 'default', credentials: 'omit' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
+    async function fetchJson(url, timeoutMs) {
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timer = null;
+        if (controller && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+            timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+        }
+        try {
+            var res = await fetch(url, {
+                cache: 'default',
+                credentials: 'omit',
+                signal: controller ? controller.signal : undefined,
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
     }
 
-    function normalizeRows(payload, datasetKey) {
+    function hasInterestMove(row) {
+        if (row == null) return false;
+        if (row.previous_rate == null || row.new_rate == null) return false;
+        var prev = Number(row.previous_rate);
+        var next = Number(row.new_rate);
+        if (!Number.isFinite(prev) || !Number.isFinite(next)) return false;
+        return prev !== next;
+    }
+
+    function normalizeRows(payload, datasetKey, fallbackStart) {
         var rows = Array.isArray(payload && payload.rows) ? payload.rows : [];
-        return rows.map(function (row) {
+        var apiWindow = payload && payload.window_start ? ymd(payload.window_start) : null;
+        var start = apiWindow && apiWindow !== '—' ? apiWindow : fallbackStart;
+        return rows.filter(function (row) {
+            if (!hasInterestMove(row)) return false;
+            var observed = ymd(row.collection_date);
+            return !start || observed === '—' || observed >= start;
+        }).map(function (row) {
             return {
                 dataset: datasetKey,
                 collection_date: row.collection_date,
@@ -115,42 +163,75 @@
         if (el) el.textContent = text;
     }
 
-    function renderSummary(stats, windowStart, windowDays, rbaText) {
-        setText('changes-stat-total', String(stats.total));
-        setText('changes-stat-lenders', String(stats.lenders));
-        setText('changes-stat-updown', stats.up + ' / ' + stats.down);
+    function renderSummary(stats, windowStart, windowDays, rbaText, partial) {
+        var totalLabel = partial ? String(stats.total) + '+' : String(stats.total);
+        setText('changes-stat-total', totalLabel);
+        setText('changes-stat-lenders', String(stats.lenders) + (partial ? '+' : ''));
+        setText('changes-stat-updown', stats.up + ' / ' + stats.down + (partial ? ' · partial' : ''));
         setText('changes-stat-rba', rbaText || '—');
-        var end = ymd(new Date().toISOString());
         setText(
             'changes-window-label',
-            ymd(windowStart) + ' → ' + end + ' · ' + String(windowDays) + 'd · observed Δ only'
+            ymd(windowStart) + ' → ' + melbourneYmd(new Date()) + ' · ' + String(windowDays) + 'd · observed Δ'
         );
+    }
+
+    function clearTbody(tbody) {
+        while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+    }
+
+    function appendCell(tr, text, className) {
+        var td = document.createElement('td');
+        if (className) td.className = className;
+        td.textContent = text;
+        tr.appendChild(td);
     }
 
     function renderRows(rows) {
         var tbody = document.getElementById('changes-tbody');
         if (!tbody) return;
+        clearTbody(tbody);
         if (!rows.length) {
-            tbody.innerHTML = '<tr><td class="changes-empty" colspan="6">No moves in this window.</td></tr>';
+            var empty = document.createElement('tr');
+            var td = document.createElement('td');
+            td.colSpan = 6;
+            td.className = 'changes-empty';
+            td.textContent = 'No moves in this window.';
+            empty.appendChild(td);
+            tbody.appendChild(empty);
             return;
         }
-        tbody.innerHTML = rows.map(function (row) {
+        rows.forEach(function (row) {
+            var tr = document.createElement('tr');
             var delta = Number(row.delta_bps);
             var bpClass = !Number.isFinite(delta) || delta === 0
                 ? ''
-                : (delta > 0 ? ' changes-bp-up' : ' changes-bp-down');
-            var datasetLabel = DATASETS[row.dataset] ? DATASETS[row.dataset].label : row.dataset;
-            return (
-                '<tr>' +
-                    '<td>' + esc(ymd(row.collection_date)) + '</td>' +
-                    '<td>' + esc(shortBank(row.bank_name)) + '</td>' +
-                    '<td>' + esc(row.product_name || '—') + '</td>' +
-                    '<td>' + esc(fmtRate(row.previous_rate) + ' → ' + fmtRate(row.new_rate)) + '</td>' +
-                    '<td class="' + bpClass.trim() + '">' + esc(fmtBps(row.delta_bps)) + '</td>' +
-                    '<td>' + esc(datasetLabel) + '</td>' +
-                '</tr>'
-            );
-        }).join('');
+                : (delta > 0 ? 'changes-bp-up' : 'changes-bp-down');
+            var datasetLabel = DATASETS[row.dataset] ? DATASETS[row.dataset].label : String(row.dataset || '');
+            appendCell(tr, ymd(row.collection_date));
+            appendCell(tr, shortBank(row.bank_name));
+            appendCell(tr, row.product_name || '—');
+            appendCell(tr, fmtRate(row.previous_rate) + ' → ' + fmtRate(row.new_rate));
+            appendCell(tr, fmtBps(row.delta_bps), bpClass);
+            appendCell(tr, datasetLabel);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderLoadError() {
+        setText('changes-stat-total', '—');
+        setText('changes-stat-lenders', '—');
+        setText('changes-stat-updown', '—');
+        setText('changes-window-label', 'Unavailable');
+        var tbody = document.getElementById('changes-tbody');
+        if (!tbody) return;
+        clearTbody(tbody);
+        var tr = document.createElement('tr');
+        var td = document.createElement('td');
+        td.colSpan = 6;
+        td.className = 'changes-empty';
+        td.textContent = 'Failed to load moves.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
     }
 
     function latestRba(rows) {
@@ -183,74 +264,93 @@
         return select ? String(select.value || 'home_loans') : 'home_loans';
     }
 
+    function fetchDataset(key, windowDays, windowStart) {
+        return fetchJson(changesUrl(DATASETS[key].path, windowDays, windowStart)).then(function (payload) {
+            return { key: key, ok: true, payload: payload };
+        }).catch(function () {
+            return { key: key, ok: false, payload: { rows: [], total: 0 } };
+        });
+    }
+
+    function fetchRbaIndependent() {
+        return fetchJson(rbaUrl(), RBA_TIMEOUT_MS).then(function (payload) {
+            return { key: 'rba', ok: true, payload: payload };
+        }).catch(function () {
+            return { key: 'rba', ok: false, payload: { rows: [] } };
+        });
+    }
+
+    function aggregateResults(results, fallbackStart) {
+        var rows = [];
+        var windowStart = fallbackStart;
+        var capped = false;
+        var totalReported = 0;
+        var anyOk = false;
+        results.forEach(function (item) {
+            if (!item || item.key === 'rba') return;
+            if (item.ok) anyOk = true;
+            var payload = item.payload || {};
+            if (payload.window_start) windowStart = ymd(payload.window_start);
+            totalReported += Number(payload.total) || 0;
+            var part = normalizeRows(payload, item.key, fallbackStart);
+            if ((Number(payload.total) || 0) > part.length) capped = true;
+            rows = rows.concat(part);
+        });
+        rows.sort(function (a, b) {
+            var da = ymd(a.collection_date);
+            var db = ymd(b.collection_date);
+            if (da === db) {
+                return (Number(b.delta_bps) || 0) - (Number(a.delta_bps) || 0);
+            }
+            return da < db ? 1 : -1;
+        });
+        return { rows: rows, windowStart: windowStart, capped: capped, totalReported: totalReported, anyOk: anyOk };
+    }
+
+    function applyCapNotice(cap, capped, totalReported, statsTotal) {
+        if (!cap) return;
+        if (capped) {
+            cap.hidden = false;
+            cap.textContent = 'Partial · table ' + statsTotal + ' of ' + totalReported + ' reported (cap ' + ROW_LIMIT + '/dataset).';
+        } else {
+            cap.hidden = true;
+            cap.textContent = '';
+        }
+    }
+
     async function load() {
+        var generation = ++loadGeneration;
         var status = document.getElementById('changes-status');
         var cap = document.getElementById('changes-cap');
         if (status) status.textContent = 'WAIT';
         var windowDays = readWindowDays();
         var datasetKey = readDataset();
         var keys = selectedDatasets(datasetKey);
+        var fallbackStart = localWindowStart(windowDays);
         try {
-            var fetches = keys.map(function (key) {
-                return fetchJson(changesUrl(DATASETS[key].path, windowDays)).then(function (payload) {
-                    return { key: key, payload: payload };
-                });
-            });
-            fetches.push(
-                fetchJson(rbaUrl()).then(function (payload) {
-                    return { key: 'rba', payload: payload };
-                }).catch(function () {
-                    return { key: 'rba', payload: { rows: [] } };
-                })
-            );
-            var results = await Promise.all(fetches);
-            var rows = [];
-            var windowStart = null;
-            var capped = false;
-            var totalReported = 0;
-            results.forEach(function (item) {
-                if (item.key === 'rba') return;
-                var payload = item.payload || {};
-                if (!windowStart && payload.window_start) windowStart = payload.window_start;
-                totalReported += Number(payload.total) || 0;
-                var part = normalizeRows(payload, item.key);
-                if ((Number(payload.total) || 0) > part.length) capped = true;
-                rows = rows.concat(part);
-            });
-            rows.sort(function (a, b) {
-                var da = ymd(a.collection_date);
-                var db = ymd(b.collection_date);
-                if (da === db) return Number(b.delta_bps) - Number(a.delta_bps);
-                return da < db ? 1 : -1;
-            });
-            var rbaPayload = results.find(function (item) { return item.key === 'rba'; });
-            var rba = latestRba(rbaPayload && rbaPayload.payload && rbaPayload.payload.rows);
-            var rbaText = rba ? (rba.rate.toFixed(2) + '% · ' + rba.date) : '—';
-            if (!windowStart) {
-                windowStart = new Date(Date.now() - (windowDays - 1) * 86400000).toISOString().slice(0, 10);
+            var settled = await Promise.all(keys.map(function (key) {
+                return fetchDataset(key, windowDays, fallbackStart);
+            }));
+            if (generation !== loadGeneration) return;
+            var aggregated = aggregateResults(settled, fallbackStart);
+            if (!aggregated.anyOk) throw new Error('all datasets failed');
+            var stats = summarize(aggregated.rows);
+            if (aggregated.capped && aggregated.totalReported > stats.total) {
+                stats.total = aggregated.totalReported;
             }
-            renderSummary(summarize(rows), windowStart, windowDays, rbaText);
-            renderRows(rows);
-            if (cap) {
-                if (capped) {
-                    cap.hidden = false;
-                    cap.textContent = 'Table capped at ' + ROW_LIMIT + ' rows per dataset (reported total ' + totalReported + ').';
-                } else {
-                    cap.hidden = true;
-                    cap.textContent = '';
-                }
-            }
+            renderSummary(stats, aggregated.windowStart, windowDays, '…', aggregated.capped);
+            renderRows(aggregated.rows);
+            applyCapNotice(cap, aggregated.capped, aggregated.totalReported, aggregated.rows.length);
             if (status) status.textContent = 'OK';
+            fetchRbaIndependent().then(function (rbaItem) {
+                if (generation !== loadGeneration) return;
+                var rba = latestRba(rbaItem && rbaItem.payload && rbaItem.payload.rows);
+                setText('changes-stat-rba', rba ? (rba.rate.toFixed(2) + '% · ' + rba.date) : '—');
+            });
         } catch (err) {
+            if (generation !== loadGeneration) return;
             if (status) status.textContent = 'ERR';
-            setText('changes-stat-total', '—');
-            setText('changes-stat-lenders', '—');
-            setText('changes-stat-updown', '—');
-            setText('changes-window-label', 'Unavailable');
-            var tbody = document.getElementById('changes-tbody');
-            if (tbody) {
-                tbody.innerHTML = '<tr><td class="changes-empty" colspan="6">Failed to load moves.</td></tr>';
-            }
+            renderLoadError();
             if (typeof console !== 'undefined' && console.error) {
                 console.error('ar-changes load failed', err);
             }
