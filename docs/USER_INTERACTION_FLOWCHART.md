@@ -516,7 +516,8 @@ flowchart TB
 | Action | Result |
 |--------|--------|
 | GitHub (header / contact) | https://github.com/yanniedog/AustralianRates |
-| Operator (privacy, contact, about, terms) | https://github.com/yanniedog |
+| Legal operator (privacy, contact, about, terms, footer) | EyeX Pty Ltd (ACN 669 458 306) operating Australian Rates |
+| Repo maintainer (open-source links) | https://github.com/yanniedog |
 | Mailto (privacy, contact, about, terms) | support@australianrates.com |
 | Chart summary / chart-point `Open` links | `row.product_url` (lender page, new tab when present) |
 | Table `URLs` column | `row.product_url`, `row.source_url`, and Wayback lookup when present |

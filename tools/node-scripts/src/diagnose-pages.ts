@@ -24,17 +24,21 @@ const MAIN_PAGES: PageCheck[] = [
   {
     name: 'Home Loans',
     path: '/',
-    bodyMustIncludeOneOf: ['Compare Australian Home Loan Rates', 'Headline Rate'],
+    bodyMustIncludeOneOf: [
+      'Australian Home Loan Rates & Bank Moves',
+      'Australian Home Loan Rates &amp; Bank Moves',
+      'Headline Rate',
+    ],
   },
   {
     name: 'Savings',
     path: '/savings/',
-    bodyMustIncludeOneOf: ['Compare Australian Savings Rates'],
+    bodyMustIncludeOneOf: ['Australian Savings Rates · Daily CDR', 'Australian Savings Rates'],
   },
   {
     name: 'Term Deposits',
     path: '/term-deposits/',
-    bodyMustIncludeOneOf: ['Compare Australian Term Deposit Rates'],
+    bodyMustIncludeOneOf: ['Australian Term Deposit Rates · Daily CDR', 'Australian Term Deposit Rates'],
   },
 ]
 

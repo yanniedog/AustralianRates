@@ -452,6 +452,7 @@
         var context = getPageContext();
         var footer = document.createElement('footer');
         footer.className = 'site-footer';
+        // nosemgrep: javascript.browser.security.insecure-innerhtml,javascript.browser.security.insecure-document-method -- footer markup is hardcoded + escaped route/repo URLs (same pattern as header/menu).
         footer.innerHTML =
             '<div class="site-footer-inner">' +
                 '<div class="site-footer-meta">' +
