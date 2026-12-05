@@ -1,6 +1,9 @@
 import type { DatasetKind } from '../../../../packages/shared/src/index.js'
+import { MELBOURNE_TIMEZONE } from '../constants'
 import { queryAnalyticsRateChanges } from '../db/analytics/change-reads'
 import { analyticsProjectionReady } from '../db/analytics/readiness'
+import { addDays } from '../economic/parser-utils'
+import { getMelbourneNowParts } from '../utils/time'
 import { log } from '../utils/logger'
 
 type ChangeQueryResult = {
@@ -8,14 +11,59 @@ type ChangeQueryResult = {
   rows: Array<Record<string, unknown>>
 }
 
+export type ChangeWindowQuery = {
+  windowStartDate?: string
+  windowDays?: number
+}
+
+export type ChangeListQueryInput = {
+  limit?: number
+  offset?: number
+  windowStartDate?: string
+}
+
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/
+
+/** True when value is a real Gregorian calendar YYYY-MM-DD. */
+export function isRealYmd(value: string): boolean {
+  if (!YMD_RE.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const dt = new Date(Date.UTC(year, month - 1, day))
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  )
+}
+
+function melbourneWindowStart(windowDays: number, now = new Date()): string {
+  const today = getMelbourneNowParts(now, MELBOURNE_TIMEZONE).date
+  return addDays(today, -(windowDays - 1))
+}
+
+/** Parse optional window_start (YYYY-MM-DD) or window_days (1–365) for public /changes. */
+export function parseChangeWindowQuery(
+  q: Record<string, string | undefined>,
+  now = new Date(),
+): ChangeWindowQuery {
+  const explicit = String(q.window_start || '').trim()
+  if (isRealYmd(explicit)) {
+    return { windowStartDate: explicit }
+  }
+  const days = Math.floor(Number(q.window_days || 0))
+  if (!Number.isFinite(days) || days <= 0) return {}
+  const clamped = Math.min(365, Math.max(1, days))
+  return { windowStartDate: melbourneWindowStart(clamped, now), windowDays: clamped }
+}
+
 export async function queryChangesWithFallback(
   canonicalDb: D1Database,
   analyticsDb: D1Database,
   dataset: DatasetKind,
-  input: { limit?: number; offset?: number },
+  input: ChangeListQueryInput,
   queryLegacyChanges: (
     db: D1Database,
-    input: { limit?: number; offset?: number; maxLimit?: number },
+    input: { limit?: number; offset?: number; maxLimit?: number; windowStartDate?: string },
   ) => Promise<ChangeQueryResult>,
 ): Promise<{ source: 'optimized' | 'legacy'; result: ChangeQueryResult }> {
   const ready = await analyticsProjectionReady(analyticsDb, dataset)

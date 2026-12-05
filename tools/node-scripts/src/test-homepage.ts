@@ -852,6 +852,7 @@ async function verifyPublicFooter(page, results, label) {
     }));
 
     const expected = [
+        { text: 'Changes', href: '/changes/' },
         { text: 'About', href: '/about/' },
         { text: 'GitHub', href: 'https://github.com/yanniedog/AustralianRates' },
         { text: 'Donate', href: '#donate' },
@@ -942,7 +943,7 @@ async function verifyLegalMenuSimplified(page, results, label) {
         return Array.from(document.querySelectorAll('#site-menu-drawer a[href]')).map((el) => String(el.getAttribute('href') || '').trim());
     }).catch(() => []);
 
-    const expected = ['/', '/savings/', '/term-deposits/', '/economic-data/', '/about/', '/contact/', '/privacy/', '/terms/'];
+    const expected = ['/', '/savings/', '/term-deposits/', '/economic-data/', '/changes/', '/about/', '/contact/', '/privacy/', '/terms/'];
     const missing = expected.filter((href) => !payload.includes(href));
     const extras = payload.filter((href) => expected.indexOf(href) === -1);
     const hasHashes = payload.some((href) => href.indexOf('#') >= 0);

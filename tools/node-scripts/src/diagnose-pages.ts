@@ -44,6 +44,16 @@ const MAIN_PAGES: PageCheck[] = [
 
 const LEGAL_PAGES: PageCheck[] = [
   {
+    name: 'Changes',
+    path: '/changes/',
+    bodyMustIncludeOneOf: ['Rate changes | Who moved', 'Who moved.'],
+  },
+  {
+    name: 'Changes week',
+    path: '/changes/week/',
+    bodyMustIncludeOneOf: ['Rate changes this week', 'Rate moves · 7 days.'],
+  },
+  {
     name: 'About',
     path: '/about/',
     bodyMustIncludeOneOf: ['About AustralianRates', 'Independent rate tracking.'],
