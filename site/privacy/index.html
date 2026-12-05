@@ -66,8 +66,9 @@
             <section class="panel legal-panel">
                 <h2>Mobile app — app-health audits (paste.rs)</h2>
                 <p>Audits you start have Public upload enabled by default; you can turn it off before running.</p>
-                <p>After completion, when Public upload remains enabled, redacted audit diagnostics are sent to <strong>paste.rs</strong> or <strong>paste.c-net.org</strong>. These include the retained audit report, errors, traces, timing, and readiness evidence.</p>
+                <p>After completion, when Public upload remains enabled, redacted audit diagnostics are sent to <strong>paste.rs</strong> or <strong>paste.c-net.org</strong>. These include the retained audit report, errors, traces, timing, readiness evidence, and the de-identified general application journal (before-audit and during-audit sections).</p>
                 <p>Searches, saved rates, profile and calculator inputs, routes, credentials, and device identifiers are redacted. Secrets, tokens, account numbers, URLs, and paths stay <code>[REDACTED]</code>.</p>
+                <p>If Public upload was off for that run, an explicit <strong>Upload report</strong> action remains available after completion and uses the same paste hosts and redaction rules.</p>
                 <p>Debug log upload is a separate explicit action and is not automatic.</p>
             </section>
 
