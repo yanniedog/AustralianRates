@@ -1793,14 +1793,14 @@ async function runTests() {
         pass(results, 'page loaded successfully (HTTP 200)');
 
         const title = await page.title();
-        if (title === 'Compare Australian Home Loan Rates - Daily CDR Data | AustralianRates') {
+        if (title === 'Australian Home Loan Rates & Bank Moves | AustralianRates') {
             pass(results, 'page title matches the production homepage contract');
         } else {
             fail(results, `page title mismatch (${title})`);
         }
 
         const description = await page.locator('meta[name=\"description\"]').getAttribute('content').catch(() => '');
-        if (description && /home loan interest rates/i.test(description)) {
+        if (description && /home loan rates/i.test(description) && /CDR/i.test(description)) {
             pass(results, 'meta description is present and relevant');
         } else {
             fail(results, 'meta description missing or irrelevant');

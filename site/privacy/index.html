@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Privacy Policy | AustralianRates</title>
-    <meta name="description" content="Privacy policy for AustralianRates, including what technical logs may be processed and how to request corrections or assistance.">
+    <meta name="description" content="Privacy and Data Safety for AustralianRates and the Australian Rates mobile app, operated by EyeX Pty Ltd: website logs, Clarity, Crashlytics, audit pastes, and lender logos.">
     <link rel="canonical" href="https://www.australianrates.com/privacy/">
     <link rel="icon" type="image/svg+xml" href="/assets/branding/ar-mark.svg">
     <link rel="shortcut icon" href="/assets/branding/ar-mark.svg">
@@ -33,37 +33,60 @@
     <main class="shell legal-shell" id="main-content" tabindex="-1">
         <section class="panel legal-hero">
             <div class="legal-hero-copy">
-                <p class="eyebrow">Privacy</p>
+                <p class="eyebrow">Privacy · Data Safety</p>
                 <h1>Privacy policy.</h1>
-                <p class="subtitle">This page explains what information AustralianRates may process and how to contact us.</p>
+                <p class="subtitle">EyeX Pty Ltd operates Australian Rates (website and mobile app). This page is the public Privacy / Data Safety URL for Play Store and in-app disclosure.</p>
             </div>
         </section>
 
         <section class="legal-stack">
             <section class="panel legal-panel">
-                <h2>Data we may process</h2>
-                <p>AustralianRates is designed to publish product-reference rate data. We do not require account creation for public browsing.</p>
-                <p>Operational logs may include technical request metadata such as timestamp, endpoint path, and error context needed for reliability and abuse prevention.</p>
-                <p>Site pages, including the password-protected admin area, also use Microsoft Clarity to collect usage analytics such as page views, clicks, scroll activity, session replay events, device/browser details, and approximate geography derived from network metadata.</p>
+                <h2>Operator</h2>
+                <p><strong>EyeX Pty Ltd</strong> (ACN <strong>669 458 306</strong>) operates Australian Rates at <a href="https://www.australianrates.com">australianrates.com</a> and the Australian Rates Android app (<code>com.eyex.australianrates</code>).</p>
+                <p>Contact: <a href="mailto:support@australianrates.com">support@australianrates.com</a>.</p>
+                <p>Open-source code is published under the <a href="https://github.com/yanniedog/AustralianRates" target="_blank" rel="noopener">AustralianRates</a> and <a href="https://github.com/yanniedog/AR-app" target="_blank" rel="noopener">AR-app</a> repositories.</p>
+            </section>
+
+            <section class="panel legal-panel">
+                <h2>Website</h2>
+                <p>Public browsing does not require an account. We do not collect borrower identity or bank-login credentials.</p>
+                <p>Operational logs may include technical request metadata (timestamp, path, error context) for reliability and abuse prevention.</p>
+                <p>Site pages, including the password-protected admin area, use Microsoft Clarity for usage analytics (page views, clicks, scroll, session replay, device/browser details, approximate geography from network metadata).</p>
+                <p>Clarity analytics are used to understand navigation friction, identify broken or confusing flows, and prioritize UX improvements. Clarity may use cookies or similar browser storage for this purpose.</p>
+                <p>Published datasets are public product-reference rates from Consumer Data Right (CDR) and related official sources — not personal bank-account data.</p>
+            </section>
+
+            <section class="panel legal-panel">
+                <h2>Mobile app — crash reporting (Crashlytics)</h2>
+                <p>Crash reporting is <strong>opt-in</strong> and fail-closed. Only after you consent may Google Firebase Crashlytics receive crash traces, device and app-build details, and fixed technical error categories.</p>
+                <p>If private maintainer triage is enabled, an automatically redacted sample trace may also be copied to a private GitHub issue tracker accessible only to maintainers, and may be retained until that issue is closed or deleted. Automated redaction reduces, but cannot eliminate, the chance that a trace contains identifying details.</p>
+                <p>Session replay is not collected. You can disable crash reports in Settings at any time.</p>
+            </section>
+
+            <section class="panel legal-panel">
+                <h2>Mobile app — app-health audits (paste.rs)</h2>
+                <p>Audits you start have Public upload enabled by default; you can turn it off before running.</p>
+                <p>After completion, when Public upload remains enabled, redacted audit diagnostics are sent to <strong>paste.rs</strong> or <strong>paste.c-net.org</strong>. These include the retained audit report, errors, traces, timing, and readiness evidence.</p>
+                <p>Searches, saved rates, profile and calculator inputs, routes, credentials, and device identifiers are redacted. Secrets, tokens, account numbers, URLs, and paths stay <code>[REDACTED]</code>.</p>
+                <p>Debug log upload is a separate explicit action and is not automatic.</p>
+            </section>
+
+            <section class="panel legal-panel">
+                <h2>Mobile app — lender logos</h2>
+                <p>When online, the app may load a lender logo from the public HTTPS address carried in the integrity-checked rates data. The image host receives ordinary connection metadata such as your IP address.</p>
+                <p>The image request does not include your searches, saved rates, profile, or calculator inputs. During an app-health audit, and whenever artwork is unavailable, the app uses bundled artwork or a lender initial mark instead.</p>
             </section>
 
             <section class="panel legal-panel">
                 <h2>How data is used</h2>
-                <p>Technical logs are used for monitoring uptime, debugging ingestion and API issues, and maintaining service integrity.</p>
-                <p>Clarity analytics are used to understand navigation friction, identify broken or confusing flows, and prioritize UX improvements. Clarity may use cookies or similar browser storage for this purpose.</p>
-                <p>No personal financial profiling or tailored lending recommendations are provided by this site.</p>
-            </section>
-
-            <section class="panel legal-panel">
-                <h2>Data minimization and public content</h2>
-                <p>The platform is built around public product-reference feeds, not consumer bank-account access. Public pages are intended to remain usable without account sign-up.</p>
-                <p>Published rate datasets focus on lender product attributes rather than personal borrower records.</p>
+                <p>Website technical logs: monitoring, debugging ingestion/API issues, service integrity.</p>
+                <p>Mobile diagnostics: crash triage and optional audit evidence for maintainers — not advertising profiles or credit decisions.</p>
+                <p>No personal financial profiling or tailored lending recommendations are provided by the website or app. Content is general information only.</p>
             </section>
 
             <section class="panel legal-panel">
                 <h2>Contact and requests</h2>
-                <p>For privacy questions or correction requests, email <a href="mailto:support@australianrates.com">support@australianrates.com</a>.</p>
-                <p>Project operator: <a href="https://github.com/yanniedog" target="_blank" rel="noopener">yanniedog</a>.</p>
+                <p>Privacy questions or correction requests: <a href="mailto:support@australianrates.com">support@australianrates.com</a>.</p>
             </section>
         </section>
 
@@ -73,6 +96,7 @@
                 <div class="legal-callout">
                     <p class="legal-callout-title">Privacy contact</p>
                     <p><a href="mailto:support@australianrates.com">support@australianrates.com</a></p>
+                    <p>EyeX Pty Ltd · ACN 669 458 306</p>
                 </div>
             </section>
         </section>
@@ -80,10 +104,9 @@
 
     <script src="../ar-utils.js?v=40df535461"></script>
     <script src="../ui-icons.js?v=0c1d292f12"></script>
-    <script src="../frame.js?v=4851dab928"></script>
+    <script src="../frame.js?v=6fbc0965b8"></script>
     <script src="../ar-donate.js?v=dd774dfaa6"></script>
     <script src="../ar-guide.js?v=3e38b33fd4"></script>
     <script src="../site-variant-ui.js?v=b4ffd8ea84"></script>
 </body>
 </html>
-
