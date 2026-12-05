@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Rate changes | Who moved · AustralianRates</title>
+    <meta name="description" content="CDR-observed Australian home-loan, savings, and term-deposit rate moves: lender, Δ bp, observation dates. Honest coverage; no affiliate.">
+    <link rel="canonical" href="https://www.australianrates.com/changes/">
+    <link rel="icon" type="image/svg+xml" href="/assets/branding/ar-mark.svg">
+    <link rel="shortcut icon" href="/assets/branding/ar-mark.svg">
+    <link rel="apple-touch-icon" href="/assets/branding/ar-mark.svg">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Rate changes | Who moved · AustralianRates">
+    <meta property="og:description" content="Who moved, Δ bp, and observation dates from the Australian Rates CDR ledger. No affiliate links.">
+    <meta property="og:url" content="https://www.australianrates.com/changes/">
+    <meta property="og:site_name" content="AustralianRates">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Rate changes | Who moved · AustralianRates">
+    <meta name="twitter:description" content="CDR-observed rate moves: lender, Δ bp, observation dates.">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Dataset",
+      "name": "Australian Rates — observed rate changes",
+      "description": "Product-level rate moves from Consumer Data Right (CDR) observations for Australian home loans, savings, and term deposits.",
+      "url": "https://www.australianrates.com/changes/",
+      "creator": { "@type": "Organization", "name": "AustralianRates" },
+      "license": "https://www.australianrates.com/terms/",
+      "isAccessibleForFree": true,
+      "measurementTechnique": "Difference between consecutive CDR product rate observations for the same series_key"
+    }
+    </script>
+    <script src="../site-variant.js?v=45540f50d6"></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="../foundation.css?v=8aacc471a1">
+    <link rel="stylesheet" href="../public-shell.css?v=5abed4c037">
+    <link rel="stylesheet" href="../public-showcase.css?v=adf5c4e950">
+    <link rel="stylesheet" href="../public-showcase-hero.css?v=6c858c002b">
+    <link rel="stylesheet" href="../responsive.css?v=beb82639be">
+    <link rel="stylesheet" href="../mobile-host.css?v=99a83ff1d3">
+    <link rel="stylesheet" href="../public-modern.css?v=f4ed193abd">
+    <link rel="stylesheet" href="../changes.css?v=4ec59677ee">
+    <script src="../theme.js?v=2258a88983"></script>
+</head>
+<body class="ar-legal ar-changes" data-ar-changes-window-days="7" data-ar-changes-mode="recent">
+    <a href="#main-content" class="skip-link">Skip to content</a>
+    <header class="site-header">
+        <div class="site-header-inner">
+            <h1 class="site-brand"><a href="/">AustralianRates</a></h1>
+        </div>
+    </header>
+    <div class="bg-layer" aria-hidden="true"></div>
+
+    <main class="shell legal-shell changes-shell" id="main-content" tabindex="-1">
+        <section class="panel legal-hero changes-hero">
+            <div class="legal-hero-copy">
+                <p class="eyebrow">Rate moves</p>
+                <h1>Who moved.</h1>
+                <p class="subtitle changes-subtitle" id="changes-window-label">Loading window…</p>
+                <div class="legal-badge-row" id="changes-badge-row">
+                    <span class="legal-badge">CDR observations</span>
+                    <span class="legal-badge">No affiliate</span>
+                    <span class="legal-badge">Honest coverage</span>
+                </div>
+            </div>
+            <div class="changes-hero-stats" id="changes-summary" aria-live="polite">
+                <article class="changes-stat"><span>Moves</span><strong id="changes-stat-total">…</strong></article>
+                <article class="changes-stat"><span>Lenders</span><strong id="changes-stat-lenders">…</strong></article>
+                <article class="changes-stat"><span>Up / Down</span><strong id="changes-stat-updown">…</strong></article>
+                <article class="changes-stat"><span>RBA cash</span><strong id="changes-stat-rba">…</strong></article>
+            </div>
+        </section>
+
+        <section class="panel legal-panel changes-controls" aria-label="Dataset and window">
+            <div class="changes-control-row">
+                <label class="changes-control">
+                    <span>Dataset</span>
+                    <select id="changes-dataset" aria-label="Dataset">
+                        <option value="home_loans" selected>Home loans</option>
+                        <option value="savings">Savings</option>
+                        <option value="term_deposits">Term deposits</option>
+                        <option value="all">All</option>
+                    </select>
+                </label>
+                <label class="changes-control">
+                    <span>Window</span>
+                    <select id="changes-window" aria-label="Window days">
+                        <option value="7" selected>7 days</option>
+                        <option value="14">14 days</option>
+                        <option value="30">30 days</option>
+                    </select>
+                </label>
+                <a class="changes-week-link" href="/changes/week/">This week</a>
+                <span class="changes-status" id="changes-status">WAIT</span>
+            </div>
+            <p class="changes-coverage" id="changes-coverage">
+                Coverage is major-lender CDR focused; not every Australian lender or promo offer. A move is a Δ between two consecutive observations of the same product series.
+            </p>
+        </section>
+
+        <section class="panel legal-panel changes-table-panel" aria-label="Rate change table">
+            <div class="changes-table-wrap">
+                <table class="changes-table" id="changes-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Observed</th>
+                            <th scope="col">Lender</th>
+                            <th scope="col">Product</th>
+                            <th scope="col">Prior → New</th>
+                            <th scope="col">Δ bp</th>
+                            <th scope="col">Dataset</th>
+                        </tr>
+                    </thead>
+                    <tbody id="changes-tbody">
+                        <tr><td colspan="6">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="changes-cap" id="changes-cap" hidden></p>
+        </section>
+
+        <noscript>
+            <section class="panel legal-panel">
+                <p>JavaScript is off. Use the JSON endpoints:</p>
+                <ul>
+                    <li><a href="/api/home-loan-rates/changes?window_days=7&amp;limit=200">Home-loan changes</a></li>
+                    <li><a href="/api/savings-rates/changes?window_days=7&amp;limit=200">Savings changes</a></li>
+                    <li><a href="/api/term-deposit-rates/changes?window_days=7&amp;limit=200">Term-deposit changes</a></li>
+                </ul>
+            </section>
+        </noscript>
+    </main>
+
+    <script src="../ar-utils.js?v=40df535461"></script>
+    <script src="../ui-icons.js?v=0c1d292f12"></script>
+    <script src="../frame.js?v=5a629b2d08"></script>
+    <script src="../ar-donate.js?v=dd774dfaa6"></script>
+    <script src="../ar-guide.js?v=3e38b33fd4"></script>
+    <script src="../site-variant-ui.js?v=b4ffd8ea84"></script>
+    <script src="../ar-bank-brand.js?v=ed59c4d94d"></script>
+    <script src="../ar-changes.js?v=65d5919df9"></script>
+</body>
+</html>

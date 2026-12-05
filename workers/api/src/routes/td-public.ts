@@ -29,7 +29,7 @@ import { registerDebugLogRoutes } from './debug-log'
 import { registerTdAnalyticsRoutes } from './td-analytics'
 import { parseAnalyticsRepresentation } from './analytics-route-utils'
 import { queryTdRepresentationTimeseriesResolved } from './analytics-data'
-import { queryChangesWithFallback, queryIntegritySafely } from './change-route-utils'
+import { parseChangeWindowQuery, queryChangesWithFallback, queryIntegritySafely } from './change-route-utils'
 import { getLandingOverview } from '../db/landing-overview'
 import { registerCpiRoutes } from './cpi-routes'
 import { registerRbaRoutes } from './rba-routes'
@@ -119,8 +119,15 @@ tdPublicRoutes.get('/changes', async (c) => {
   const q = c.req.query()
   const limit = Number(q.limit || 200)
   const offset = Number(q.offset || 0)
+  const window = parseChangeWindowQuery(q)
   const [changeResult, integrity] = await Promise.all([
-    queryChangesWithFallback(getReadDb(c), getReadDb(c), 'term_deposits', { limit, offset }, queryTdRateChanges),
+    queryChangesWithFallback(
+      getReadDb(c),
+      getReadDb(c),
+      'term_deposits',
+      { limit, offset, windowStartDate: window.windowStartDate },
+      queryTdRateChanges,
+    ),
     queryIntegritySafely('term_deposits', () => queryTdRateChangeIntegrity(getReadDb(c))),
   ])
   return c.json({
@@ -130,6 +137,8 @@ tdPublicRoutes.get('/changes', async (c) => {
     total: changeResult.result.total,
     rows: changeResult.result.rows,
     integrity,
+    window_start: window.windowStartDate ?? null,
+    window_days: window.windowDays ?? null,
   })
 })
 

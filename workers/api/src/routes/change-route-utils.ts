@@ -8,14 +8,46 @@ type ChangeQueryResult = {
   rows: Array<Record<string, unknown>>
 }
 
+export type ChangeWindowQuery = {
+  windowStartDate?: string
+  windowDays?: number
+}
+
+export type ChangeListQueryInput = {
+  limit?: number
+  offset?: number
+  windowStartDate?: string
+}
+
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/
+
+function toYmdUtc(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
+/** Parse optional window_start (YYYY-MM-DD) or window_days (1–365) for public /changes. */
+export function parseChangeWindowQuery(
+  q: Record<string, string | undefined>,
+): ChangeWindowQuery {
+  const explicit = String(q.window_start || '').trim()
+  if (YMD_RE.test(explicit)) {
+    return { windowStartDate: explicit }
+  }
+  const days = Math.floor(Number(q.window_days || 0))
+  if (!Number.isFinite(days) || days <= 0) return {}
+  const clamped = Math.min(365, Math.max(1, days))
+  const startMs = Date.now() - (clamped - 1) * 24 * 60 * 60 * 1000
+  return { windowStartDate: toYmdUtc(startMs), windowDays: clamped }
+}
+
 export async function queryChangesWithFallback(
   canonicalDb: D1Database,
   analyticsDb: D1Database,
   dataset: DatasetKind,
-  input: { limit?: number; offset?: number },
+  input: ChangeListQueryInput,
   queryLegacyChanges: (
     db: D1Database,
-    input: { limit?: number; offset?: number; maxLimit?: number },
+    input: { limit?: number; offset?: number; maxLimit?: number; windowStartDate?: string },
   ) => Promise<ChangeQueryResult>,
 ): Promise<{ source: 'optimized' | 'legacy'; result: ChangeQueryResult }> {
   const ready = await analyticsProjectionReady(analyticsDb, dataset)

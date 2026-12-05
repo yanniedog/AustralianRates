@@ -1,2 +1,4 @@
 # Redirect /admin (no trailing slash) to /admin/ so directory index is served
 /admin /admin/ 301
+/changes /changes/ 301
+/changes/week /changes/week/ 301

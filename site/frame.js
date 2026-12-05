@@ -211,6 +211,7 @@
         }
         if (context.legal) {
             var legalPath = window.location.pathname.toLowerCase();
+            if (legalPath.indexOf('/changes/') >= 0) return 'Changes';
             if (legalPath.indexOf('/about/') >= 0) return 'About';
             if (legalPath.indexOf('/contact/') >= 0) return 'Contact';
             if (legalPath.indexOf('/privacy/') >= 0) return 'Privacy';
@@ -261,6 +262,7 @@
                 '</div>' +
                 '<div class="site-tree-group site-tree-group-secondary">' +
                     panelIcon('reference', 'Reference') +
+                    '<a class="site-tree-leaf" href="' + esc(getLegalHref('changes')) + '">Changes</a>' +
                     '<a class="site-tree-leaf" href="' + esc(getLegalHref('about')) + '">About</a>' +
                     '<a class="site-tree-leaf" href="' + esc(getLegalHref('contact')) + '">Contact</a>' +
                     '<a class="site-tree-leaf" href="' + esc(getLegalHref('privacy')) + '">Privacy</a>' +
@@ -282,6 +284,7 @@
                 '</div>' +
                 '<div class="site-tree-group site-tree-group-secondary">' +
                     panelIcon('reference', 'Reference') +
+                    '<a class="site-tree-leaf" href="' + esc(getLegalHref('changes')) + '">Changes</a>' +
                     '<a class="site-tree-leaf" href="' + esc(getLegalHref('about')) + '">About</a>' +
                     '<a class="site-tree-leaf" href="' + esc(getLegalHref('contact')) + '">Contact</a>' +
                     '<a class="site-tree-leaf" href="' + esc(getLegalHref('privacy')) + '">Privacy</a>' +
@@ -457,6 +460,7 @@
             '<div class="site-footer-inner">' +
                 '<div class="site-footer-meta">' +
                     '<strong>EyeX Pty Ltd (ACN 669 458 306) operating Australian Rates</strong>' +
+                    '<a href="' + esc(getLegalHref('changes')) + '">Changes</a>' +
                     '<a href="' + esc(getLegalHref('about')) + '">About</a>' +
                     '<a href="' + esc(GITHUB_REPO_URL) + '" target="_blank" rel="noopener">GitHub</a>' +
                     '<a href="#donate" id="site-footer-donate">Donate</a>' +

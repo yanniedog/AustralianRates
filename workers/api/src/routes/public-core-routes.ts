@@ -15,7 +15,7 @@ import { queryHomeLoanRateChangeIntegrity, queryHomeLoanRateChanges } from '../d
 import type { AppContext } from '../types'
 import { withPublicCache } from '../utils/http'
 import { getMelbourneNowParts, parseIntegerEnv } from '../utils/time'
-import { queryChangesWithFallback, queryIntegritySafely } from './change-route-utils'
+import { parseChangeWindowQuery, queryChangesWithFallback, queryIntegritySafely } from './change-route-utils'
 import { registerDoctorSchedulePublicRoute } from './doctor-schedule-public'
 import { registerSiteUiPublicRoute } from './site-ui-public'
 
@@ -104,8 +104,15 @@ export function registerPublicCoreRoutes(publicRoutes: Hono<AppContext>): void {
     const q = c.req.query()
     const limit = Number(q.limit || 200)
     const offset = Number(q.offset || 0)
+    const window = parseChangeWindowQuery(q)
     const [changeResult, integrity] = await Promise.all([
-      queryChangesWithFallback(getReadDb(c), getReadDb(c), 'home_loans', { limit, offset }, queryHomeLoanRateChanges),
+      queryChangesWithFallback(
+        getReadDb(c),
+        getReadDb(c),
+        'home_loans',
+        { limit, offset, windowStartDate: window.windowStartDate },
+        queryHomeLoanRateChanges,
+      ),
       queryIntegritySafely('home_loans', () => queryHomeLoanRateChangeIntegrity(getReadDb(c))),
     ])
     return c.json({
@@ -115,6 +122,8 @@ export function registerPublicCoreRoutes(publicRoutes: Hono<AppContext>): void {
       total: changeResult.result.total,
       rows: changeResult.result.rows,
       integrity,
+      window_start: window.windowStartDate ?? null,
+      window_days: window.windowDays ?? null,
     })
   })
 }

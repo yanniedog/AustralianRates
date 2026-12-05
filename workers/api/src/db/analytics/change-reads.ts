@@ -237,18 +237,23 @@ export async function queryTdAnalyticsRows(db: D1Database, input: TdAnalyticsInp
 export async function queryAnalyticsRateChanges(
   db: D1Database,
   dataset: DatasetKind,
-  input: { limit?: number; offset?: number },
+  input: { limit?: number; offset?: number; windowStartDate?: string },
 ): Promise<{ total: number; rows: Array<Record<string, unknown>> }> {
   const config = getAnalyticsDatasetConfig(dataset)
   const detailSelect = config.changeDetailColumns.map((column) => `ordered.${column}`).join(', ')
-  const countResult = await db
-    .prepare(`SELECT COUNT(*) AS total FROM ${config.eventsTable} WHERE event_type = 'rate_change'`)
-    .first<{ total: number }>()
+  const windowStart =
+    typeof input.windowStartDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.windowStartDate)
+      ? input.windowStartDate
+      : null
+  const countSql = windowStart
+    ? `SELECT COUNT(*) AS total FROM ${config.eventsTable} WHERE event_type = 'rate_change' AND collection_date >= ?`
+    : `SELECT COUNT(*) AS total FROM ${config.eventsTable} WHERE event_type = 'rate_change'`
+  const countResult = windowStart
+    ? await db.prepare(countSql).bind(windowStart).first<{ total: number }>()
+    : await db.prepare(countSql).first<{ total: number }>()
   const limit = safeLimit(input.limit, 200, 1000)
   const offset = Math.max(0, Math.floor(Number(input.offset) || 0))
-  const result = await db
-    .prepare(
-      `
+  const dataSql = `
         WITH ordered AS (
           SELECT
             e.*,
@@ -278,12 +283,13 @@ export async function queryAnalyticsRateChanges(
           ) AS delta_bps,
           ordered.run_source
         FROM ordered
+        ${windowStart ? 'WHERE ordered.collection_date >= ?1' : ''}
         ORDER BY changed_at DESC
-        LIMIT ?1 OFFSET ?2
-      `,
-    )
-    .bind(limit, offset)
-    .all<Record<string, unknown>>()
+        LIMIT ${windowStart ? '?2' : '?1'} OFFSET ${windowStart ? '?3' : '?2'}
+      `
+  const result = windowStart
+    ? await db.prepare(dataSql).bind(windowStart, limit, offset).all<Record<string, unknown>>()
+    : await db.prepare(dataSql).bind(limit, offset).all<Record<string, unknown>>()
 
   return {
     total: Number(countResult?.total ?? 0),
