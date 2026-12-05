@@ -455,7 +455,7 @@
         footer.innerHTML =
             '<div class="site-footer-inner">' +
                 '<div class="site-footer-meta">' +
-                    '<strong>AustralianRates</strong>' +
+                    '<strong>EyeX Pty Ltd (ACN 669 458 306) operating Australian Rates</strong>' +
                     '<a href="' + esc(getLegalHref('about')) + '">About</a>' +
                     '<a href="' + esc(GITHUB_REPO_URL) + '" target="_blank" rel="noopener">GitHub</a>' +
                     '<a href="#donate" id="site-footer-donate">Donate</a>' +

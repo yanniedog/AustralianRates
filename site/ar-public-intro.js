@@ -24,7 +24,7 @@
 
     var SECTION_COPY = {
         'home-loans': sectionCopy({
-            eyebrow: 'Daily CDR data · major lenders',
+            eyebrow: 'CDR ledger · rate moves · major lenders',
             title: 'Home loan rates, tracked.',
             summary: '',
             liveCards: [
@@ -34,7 +34,7 @@
             ]
         }),
         savings: sectionCopy({
-            eyebrow: 'Daily CDR data · major lenders',
+            eyebrow: 'CDR ledger · major lenders',
             title: 'Savings rates, tracked.',
             summary: '',
             liveCards: [
@@ -44,7 +44,7 @@
             ]
         }),
         'term-deposits': sectionCopy({
-            eyebrow: 'Daily CDR data · major lenders',
+            eyebrow: 'CDR ledger · major lenders',
             title: 'Term deposit yields, tracked.',
             summary: '',
             liveCards: [
