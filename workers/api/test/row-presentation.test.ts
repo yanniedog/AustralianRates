@@ -79,6 +79,17 @@ describe('row presentation', () => {
     expect(td.deposit_tier_display).toBe('$100k to $250k')
   })
 
+  it.each([
+    ['Suncorp Bank', '$500k-$1000000.0m', 500_000, 999_999_999_999, '$500k+'],
+    ['ING', '$2.0m-$1000000.0m', 2_000_000.01, 999_999_999_999.99, 'Over $2m'],
+  ])('shows the disclosed open-ended savings tier for %s', (bank, key, min, max, label) => {
+    const row = presentSavingsRow({ bank_name: bank, deposit_tier: key, min_balance: min, max_balance: max })
+
+    expect(row.deposit_tier_display).toBe(label)
+    expect(row.deposit_tier).toBe(key)
+    expect(row.max_balance).toBe(max)
+  })
+
   it('cleans conditions by removing machine fragments and duplicates', () => {
     const cleaned = cleanConditionsText('PT3M | Bonus when you deposit monthly | Bonus when you deposit monthly | ')
     expect(cleaned).toBe('Bonus when you deposit monthly')

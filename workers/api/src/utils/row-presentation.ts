@@ -351,9 +351,18 @@ export function presentSavingsRow<T extends RowRecord>(row: T): T & Record<strin
     ...base,
     account_type_display: accountTypeDisplay(base.account_type),
     rate_type_display: rateTypeDisplay(base.rate_type),
-    deposit_tier_display: formatDepositTierDisplay(base.deposit_tier, base.min_balance, base.max_balance),
+    deposit_tier_display: savingsDepositTierDisplay(base),
     conditions_display: cleanConditionsText(base.conditions),
   }
+}
+
+function savingsDepositTierDisplay(row: RowRecord): string {
+  const min = asNumber(row.min_balance)
+  const max = asNumber(row.max_balance)
+  // The providers disclose these tiers as open-ended. Keep the raw bounds and tier keys for queries.
+  if (row.bank_name === 'Suncorp Bank' && min === 500_000 && max === 999_999_999_999) return '$500k+'
+  if (row.bank_name === 'ING' && min === 2_000_000.01 && max === 999_999_999_999.99) return 'Over $2m'
+  return formatDepositTierDisplay(row.deposit_tier, min, max)
 }
 
 export function presentTdRow<T extends RowRecord>(row: T): T & Record<string, unknown> {
