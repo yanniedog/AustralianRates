@@ -1,5 +1,7 @@
 import { SAVINGS_ACCOUNT_TYPES, SAVINGS_RATE_TYPES } from '../../constants'
+import { savingsDepositTierDisplay } from '../../utils/row-presentation'
 import { rows } from '../query-common'
+import { buildLatestWhere } from './latest'
 
 type LatestDistinctCounts = {
   account_type_count: number
@@ -7,8 +9,23 @@ type LatestDistinctCounts = {
   deposit_tier_count: number
 }
 
+type Tier = { bank_name: string; deposit_tier: string; min_balance: number | null; max_balance: number | null }
+
+// A legacy filter key can cover multiple banks. Label only unanimous live bounds.
+export function savingsTierLabels(tiers: Tier[]) {
+  const labels = new Map<string, string | null>()
+  for (const row of tiers) {
+    const key = row.deposit_tier
+    const display = savingsDepositTierDisplay(row)
+    labels.set(key, labels.has(key) && labels.get(key) !== display ? null : display)
+  }
+  return Object.fromEntries([...labels].filter(([, label]) => !!label))
+}
+
 export async function getSavingsFilters(db: D1Database) {
-  const [banks, depositTiers, counts] = await Promise.all([
+  // Keep the historical catalog searchable, but derive labels from the default visible rows.
+  const { clause, binds } = buildLatestWhere({})
+  const [banks, depositTiers, counts, tiers] = await Promise.all([
     db
       .prepare(
         `SELECT DISTINCT bank_name AS value
@@ -36,6 +53,14 @@ export async function getSavingsFilters(db: D1Database) {
          FROM latest_savings_series`,
       )
       .first<LatestDistinctCounts>(),
+    db
+      .prepare(
+        `SELECT DISTINCT l.bank_name, l.deposit_tier, l.min_balance, l.max_balance
+         FROM latest_savings_series l
+         ${clause} AND TRIM(l.deposit_tier) != ''`,
+      )
+      .bind(...binds)
+      .all<Tier>(),
   ])
 
   const singleValueColumns: string[] = []
@@ -47,6 +72,7 @@ export async function getSavingsFilters(db: D1Database) {
     banks: rows(banks).map((row) => row.value),
     account_types: SAVINGS_ACCOUNT_TYPES,
     rate_types: SAVINGS_RATE_TYPES,
+    deposit_tier_labels: savingsTierLabels(rows(tiers)),
     deposit_tiers: rows(depositTiers).map((row) => row.value),
     single_value_columns: singleValueColumns,
   }
