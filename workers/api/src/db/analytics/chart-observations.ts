@@ -15,15 +15,15 @@ type Query = { clause: string; binds: Array<number | string>; endDate?: string }
 
 const specs = {
   home_loans: {
-    table: 'latest_home_loan_series', historical: 'historical_loan_rates', where: homeLatest,
+    table: 'latest_home_loan_series', where: homeLatest,
     columns: 'l.comparison_rate, l.annual_fee, l.security_purpose, l.repayment_type, l.rate_structure, l.lvr_tier, l.feature_set',
   },
   savings: {
-    table: 'latest_savings_series', historical: 'historical_savings_rates', where: savingsLatest,
+    table: 'latest_savings_series', where: savingsLatest,
     columns: 'l.account_type, l.rate_type, l.deposit_tier, l.min_balance, l.max_balance, l.conditions, l.monthly_fee',
   },
   term_deposits: {
-    table: 'latest_td_series', historical: 'historical_term_deposit_rates', where: tdLatest,
+    table: 'latest_td_series', where: tdLatest,
     columns: 'l.term_months, l.deposit_tier, l.min_deposit, l.max_deposit, l.interest_payment',
   },
 } as const
@@ -102,15 +102,21 @@ export async function withLatestObservations(
     where.clause += ' AND l.collection_date >= ?'
     where.binds.push(filters.startDate)
   }
-  // The change log owns any existing observation, even an excluded one.
-  where.clause += ` AND NOT EXISTS (SELECT 1 FROM ${spec.historical} h
-    WHERE h.series_key = l.series_key AND h.collection_date = l.collection_date)`
   const sql = `SELECT l.rowid AS cursor_id, l.collection_date, l.bank_name, l.product_id, l.product_name,
     l.product_key, l.series_key, l.product_url, l.is_removed, l.interest_rate, ${spec.columns}
     FROM ${spec.table} l `
   const max = resolveChartSeriesFetchCap(filters)
   const latest = await collect(db, sql, where, 'l', max)
   if (!latest.length) return historical
-  const rows = historical.concat(latest)
+  // The latest tables have one row per series. Index only those rows, then let
+  // matching history in the requested scope win. Each latest predicate still
+  // checks quarantine independently of the request's source and rate filters.
+  const additions = new Map(latest.map(row => [row.series_key, row]))
+  for (const row of historical) {
+    const candidate = additions.get(row.series_key)
+    if (candidate && candidate.collection_date === row.collection_date) additions.delete(row.series_key)
+  }
+  if (!additions.size) return historical
+  const rows = historical.concat([...additions.values()])
   return rows.sort((a, b) => String(a.collection_date).localeCompare(String(b.collection_date))).slice(-max)
 }

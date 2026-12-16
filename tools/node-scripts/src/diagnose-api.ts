@@ -188,6 +188,39 @@ async function benchmark(pathname: string, n: number): Promise<{ avgMs: number; 
   };
 }
 
+type Observation = Record<string, unknown>;
+type CompactGroup = { meta?: Observation; points?: Observation[] };
+
+function tdCoverageFailure(latestRows: Observation[], groups: CompactGroup[]): string | null {
+  if (!latestRows.length) return 'TD latest-all has no observations to compare';
+  const expected = new Map<string, number>();
+  const seen = new Set<string>();
+  for (const row of latestRows) {
+    const series = row?.series_key ?? row?.product_key;
+    const date = row?.collection_date;
+    const rate = row?.interest_rate;
+    if (typeof series !== 'string' || !series.trim() || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+      || typeof rate !== 'number' || !Number.isFinite(rate)) return 'TD latest-all has an invalid observation';
+    const key = JSON.stringify([series, date]);
+    if (expected.has(key)) return `TD latest-all repeats ${key}`;
+    expected.set(key, rate);
+  }
+  for (const group of groups) {
+    if (!Array.isArray(group?.points)) return 'TD chart group is missing points';
+    for (const point of group.points) {
+      // Compact groups store fields common to every point in meta, including unchanged rates.
+      const series = point?.series_key ?? group.meta?.series_key ?? point?.product_key ?? group.meta?.product_key;
+      const key = JSON.stringify([series, point?.collection_date ?? group.meta?.collection_date]);
+      if (!expected.has(key)) continue;
+      if (seen.has(key)) return `TD chart repeats ${key}`;
+      if ((point?.interest_rate ?? group.meta?.interest_rate) !== expected.get(key)) return `TD chart rate differs for ${key}`;
+      seen.add(key);
+    }
+  }
+  const missing = [...expected.keys()].filter(key => !seen.has(key));
+  return missing.length ? `TD chart is missing ${missing.length} latest observations including ${missing[0]}` : null;
+}
+
 async function runDatasetDiagnostics(dataset: { key: string; base: string }): Promise<any> {
   const base = dataset.base;
   const out = {
@@ -237,17 +270,8 @@ async function runDatasetDiagnostics(dataset: { key: string; base: string }): Pr
       if (chart.status !== 200 || chart.json?.ok !== true || !Array.isArray(groups) || !groups.length) {
         out.failures.push(`TD chart history status ${chart.status} or missing groups`);
       } else {
-        const dates = new Set<string>();
-        for (const group of groups) {
-          if (!Array.isArray(group?.points)) continue;
-          for (const point of group.points) {
-            const date = point?.collection_date ?? group.meta?.collection_date;
-            if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) dates.add(date);
-          }
-        }
-        if (!dates.size) out.failures.push('TD chart history contains no dated observations');
-        const newest = latestAllShape.rows.reduce((d: string, r: any) => r.collection_date > d ? r.collection_date : d, '');
-        if (newest && !dates.has(newest)) out.failures.push(`TD chart is missing latest observation ${newest}`);
+        const failure = tdCoverageFailure(latestAllShape.rows, groups);
+        if (failure) out.failures.push(failure);
       }
     }
     if (latestAll.status === 200 && latestAllShape.rows.length > 0) {
