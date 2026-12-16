@@ -20,12 +20,7 @@
         : function () { return false; };
     var utils = window.AR.utils || {};
     var esc = utils.esc || window._arEsc;
-    function formatFilterValue(field, value) {
-        var labels = latestFilterPayload && latestFilterPayload.deposit_tier_labels;
-        if (field === 'deposit_tier' && labels && Object.prototype.hasOwnProperty.call(labels, value) &&
-            typeof labels[value] === 'string' && labels[value]) return labels[value];
-        return utils.formatFilterValue ? utils.formatFilterValue(field, value) : String(value == null ? '' : value);
-    }
+    var formatFilterValue = utils.formatFilterValue || function (_field, value) { return String(value == null ? '' : value); };
     var clientLog = utils.clientLog || function () {};
     var requestJson = typeof network.requestJson === 'function' ? network.requestJson : null;
     var describeError = typeof network.describeError === 'function'

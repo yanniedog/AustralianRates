@@ -1,6 +1,7 @@
 import { SAVINGS_ACCOUNT_TYPES, SAVINGS_RATE_TYPES } from '../../constants'
 import { savingsDepositTierDisplay } from '../../utils/row-presentation'
 import { rows } from '../query-common'
+import { buildLatestWhere } from './latest'
 
 type LatestDistinctCounts = {
   account_type_count: number
@@ -22,6 +23,8 @@ export function savingsTierLabels(tiers: Tier[]) {
 }
 
 export async function getSavingsFilters(db: D1Database) {
+  // Keep the historical catalog searchable, but derive labels from the default visible rows.
+  const { clause, binds } = buildLatestWhere({})
   const [banks, depositTiers, counts, tiers] = await Promise.all([
     db
       .prepare(
@@ -50,10 +53,14 @@ export async function getSavingsFilters(db: D1Database) {
          FROM latest_savings_series`,
       )
       .first<LatestDistinctCounts>(),
-    db.prepare(
-      `SELECT DISTINCT bank_name, deposit_tier, min_balance, max_balance
-       FROM latest_savings_series WHERE TRIM(deposit_tier) != ''`,
-    ).all<Tier>(),
+    db
+      .prepare(
+        `SELECT DISTINCT l.bank_name, l.deposit_tier, l.min_balance, l.max_balance
+         FROM latest_savings_series l
+         ${clause} AND TRIM(l.deposit_tier) != ''`,
+      )
+      .bind(...binds)
+      .all<Tier>(),
   ])
 
   const singleValueColumns: string[] = []

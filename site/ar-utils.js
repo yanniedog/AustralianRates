@@ -233,7 +233,14 @@
                 return bankBrand.shortLabel(value);
             }
         }
-        if (field === 'deposit_tier') return formatDepositTier(value);
+        if (field === 'deposit_tier') {
+            var filters = window.AR.filters;
+            var payload = filters && typeof filters.getFiltersPayload === 'function' && filters.getFiltersPayload();
+            var labels = payload && payload.deposit_tier_labels;
+            if (labels && Object.prototype.hasOwnProperty.call(labels, value) &&
+                typeof labels[value] === 'string' && labels[value]) return labels[value];
+            return formatDepositTier(value);
+        }
         return formatEnum(field, value) || asText(value);
     }
 
