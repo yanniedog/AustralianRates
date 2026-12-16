@@ -1,7 +1,7 @@
 /**
  * Multi-section API diagnostics and lightweight benchmark.
  *
- * Flags: --smoke: deploy-signoff smoke only (health, filters, latest/latest-all contracts).
+ * Flags: --smoke: deploy-signoff health, filter, latest/latest-all and term deposit chart contracts.
  * Flags: --quick (or DOCTOR_QUICK=1): fewer bench reps, no warmup, subset of bench paths.
  *
  * Env: DOCTOR_TOLERATE_CF_ACTIONS_RUNNER_BLOCK + GITHUB_ACTIONS: if public /health is 403,
@@ -229,6 +229,27 @@ async function runDatasetDiagnostics(dataset: { key: string; base: string }): Pr
   }
 
   if (SMOKE) {
+    if (dataset.key === 'term-deposits') {
+      // Exercise the chart, including the live path when the bundled snapshot is missing.
+      const chart = await requestJson(`${base}/analytics/series?compact=1&mode=all&representation=day&min_rate=0.01`, DIAG_ANALYTICS_TIMEOUT_MS);
+      pushCheck('TD chart history', chart);
+      const groups = chart.json?.grouped_rows?.groups;
+      if (chart.status !== 200 || chart.json?.ok !== true || !Array.isArray(groups) || !groups.length) {
+        out.failures.push(`TD chart history status ${chart.status} or missing groups`);
+      } else {
+        const dates = new Set<string>();
+        for (const group of groups) {
+          if (!Array.isArray(group?.points)) continue;
+          for (const point of group.points) {
+            const date = point?.collection_date ?? group.meta?.collection_date;
+            if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) dates.add(date);
+          }
+        }
+        if (!dates.size) out.failures.push('TD chart history contains no dated observations');
+        const newest = latestAllShape.rows.reduce((d: string, r: any) => r.collection_date > d ? r.collection_date : d, '');
+        if (newest && !dates.has(newest)) out.failures.push(`TD chart is missing latest observation ${newest}`);
+      }
+    }
     if (latestAll.status === 200 && latestAllShape.rows.length > 0) {
       const first = latestAllShape.rows[0] as Record<string, unknown>;
       if (!first || !first.collection_date) out.failures.push('latest-all shape missing collection_date');

@@ -1,5 +1,6 @@
 import type { DatasetKind } from '../../../../packages/shared/src/index.js'
 import { queryHomeLoanAnalyticsRows, querySavingsAnalyticsRows, queryTdAnalyticsRows, type HomeLoanAnalyticsInput, type SavingsAnalyticsInput, type TdAnalyticsInput } from '../db/analytics/change-reads'
+import { tdChartHistory, withLatestObservations } from '../db/analytics/chart-observations'
 import { analyticsProjectionReady } from '../db/analytics/readiness'
 import { queryRatesPaginated, queryTimeseries } from '../db/queries'
 import { querySavingsRatesPaginated, querySavingsTimeseries } from '../db/savings-queries'
@@ -239,32 +240,6 @@ async function collectSavingsCanonicalRows(
   ]))
 }
 
-async function collectTdCanonicalRows(
-  dbs: DbPair,
-  filters: TdAnalyticsInput,
-): Promise<Array<Record<string, unknown>>> {
-  const maxRaw = resolveChartSeriesFetchCap(filters)
-  return collectByOffset(
-    (limit, offset) =>
-      queryTdTimeseries(dbs.canonicalDb, { ...filters, limit, offset, rowSort: 'desc' }),
-    5000,
-    maxRaw,
-  )
-    .then((rows) => rows.reverse())
-    .then((rows) => dedupeAnalyticsRows(rows, [
-    'series_key',
-    'product_key',
-    'collection_date',
-    'term_months',
-    'deposit_tier',
-    'interest_payment',
-    'interest_rate',
-    'min_deposit',
-    'max_deposit',
-    'is_removed',
-  ]))
-}
-
 export async function collectHomeLoanAnalyticsRowsResolved(
   dbs: DbPair,
   representation: AnalyticsRepresentation,
@@ -282,7 +257,8 @@ export async function collectHomeLoanAnalyticsRowsResolved(
         5000,
         resolveChartSeriesFetchCap(filters),
       ),
-    () => collectHomeLoanCanonicalRows(dbs, filters),
+    async () => withLatestObservations(dbs.canonicalDb, 'home_loans', filters,
+      await collectHomeLoanCanonicalRows(dbs, filters)),
   )
 }
 
@@ -311,7 +287,8 @@ export async function collectSavingsAnalyticsRowsResolved(
         5000,
         resolveChartSeriesFetchCap(filters),
       ),
-    () => collectSavingsCanonicalRows(dbs, filters),
+    async () => withLatestObservations(dbs.canonicalDb, 'savings', filters,
+      await collectSavingsCanonicalRows(dbs, filters)),
   )
 }
 
@@ -340,7 +317,8 @@ export async function collectTdAnalyticsRowsResolved(
         5000,
         resolveChartSeriesFetchCap(filters),
       ),
-    () => collectTdCanonicalRows(dbs, filters),
+    async () => withLatestObservations(dbs.canonicalDb, 'term_deposits', filters,
+      await tdChartHistory(dbs.canonicalDb, filters)),
   )
 }
 
