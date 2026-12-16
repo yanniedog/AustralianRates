@@ -84,7 +84,23 @@ describe('parseTermDepositRatesFromDetail', () => {
     expect(rows.find((row) => row.termMonths === 3)?.interestPayment).toBe('at_maturity')
     expect(rows.find((row) => row.termMonths === 6)?.interestPayment).toBe('at_maturity')
     expect(rows.find((row) => row.termMonths === 13)?.interestPayment).toBe('annually')
-    expect(rows.find((row) => row.termMonths === 24)?.interestPayment).toBe('monthly')
+    expect(rows.find((row) => row.termMonths === 24)?.interestPayment).toBe('semi_annually')
+  })
+
+  it('preserves all five payment options in the retained 12-month NAB disclosure', () => {
+    const fixture = JSON.parse(readFileSync(resolve(FIXTURES_DIR, 'real-nab-td-payments-20261216.json'), 'utf8'))
+    const sourceUrl = 'https://openbank.api.nab.com.au/cds-au/v1/banking/products'
+    const rows = parseTermDepositRatesFromDetail({
+      lender: { code: 'nab', name: 'NAB', canonical_bank_name: 'National Australia Bank',
+        register_brand_name: 'NAB', seed_rate_urls: [], products_endpoint: sourceUrl },
+      detail: fixture.data,
+      sourceUrl: sourceUrl + '/' + fixture.data.productId,
+      collectionDate: fixture.collectionDate,
+    })
+    expect(rows).toHaveLength(5)
+    expect(Object.fromEntries(rows.map(row => [row.interestPayment, row.interestRate]))).toEqual({
+      annually: 5.3, at_maturity: 5.3, semi_annually: 5.25, quarterly: 5.2, monthly: 5.2,
+    })
   })
 
   it('drops standalone online bonus rows so only the real td rate is stored', () => {

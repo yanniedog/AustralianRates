@@ -24,6 +24,7 @@ export type FeatureSet = 'basic' | 'premium'
 export type SavingsAccountType = 'savings' | 'transaction' | 'at_call'
 export type SavingsRateType = 'base' | 'bonus' | 'introductory' | 'bundle' | 'total'
 export type InterestPayment = 'at_maturity' | 'monthly' | 'quarterly' | 'annually'
+  | 'semi_annually' | 'fortnightly' | 'four_weekly' | 'unknown' | 'conflicting'
 
 export type AdminAuthMode = 'bearer' | 'access'
 

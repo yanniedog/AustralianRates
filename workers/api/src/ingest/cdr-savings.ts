@@ -258,7 +258,7 @@ export function parseTermDepositRatesFromDetail(input: {
 
     const bounds = parseTierBounds(rate)
     const depositTier = normalizeDepositTier(bounds.min, bounds.max)
-    const paymentText = `${getText(rate.applicationFrequency)} ${getText(rate.additionalInfo)}`
+    const paymentText = getText(rate.additionalInfo)
     const interestPayment = normalizeInterestPayment({
       text: paymentText,
       applicationType: getText(rate.applicationType),
