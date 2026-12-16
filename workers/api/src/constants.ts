@@ -110,10 +110,10 @@ export const FEATURE_SETS: FeatureSet[] = ['basic', 'premium']
 
 export const SAVINGS_ACCOUNT_TYPES: SavingsAccountType[] = ['savings', 'transaction', 'at_call']
 export const SAVINGS_RATE_TYPES: SavingsRateType[] = ['base', 'bonus', 'introductory', 'bundle', 'total']
-export const INTEREST_PAYMENTS: InterestPayment[] = [
-  'at_maturity', 'monthly', 'quarterly', 'annually',
-  'semi_annually', 'fortnightly', 'four_weekly', 'unknown', 'conflicting',
-]
+export const PERIODIC_INTEREST_PAYMENTS = [
+  'monthly', 'quarterly', 'annually', 'semi_annually', 'fortnightly', 'four_weekly',
+] as const satisfies readonly InterestPayment[]
+export const INTEREST_PAYMENTS: InterestPayment[] = ['at_maturity', ...PERIODIC_INTEREST_PAYMENTS, 'unknown', 'conflicting']
 
 /** Allowed data_quality_flag values; unknown flags are rejected at validation. */
 export const DATA_QUALITY_FLAGS: string[] = [

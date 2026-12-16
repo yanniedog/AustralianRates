@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { PERIODIC_INTEREST_PAYMENTS } from '../../../../workers/api/src/constants'
 import {
   executeRemoteSqlCommandForTest,
   executeRemoteSqlWithFallbackForTest,
@@ -1083,7 +1084,7 @@ function tdInterestPaymentCheck(table: string, scope: AuditScope, activeOnly: bo
    AND p.product_id = m.product_id
    AND p.term_months = m.term_months
    AND p.deposit_tier = m.deposit_tier
-   AND p.interest_payment IN ('monthly', 'quarterly', 'annually')
+   AND p.interest_payment IN (${PERIODIC_INTEREST_PAYMENTS.map(payment => `'${payment}'`).join(', ')})
   WHERE m.interest_payment = 'at_maturity'
     ${maturityFilter}
     ${paymentFilter}
@@ -1119,7 +1120,7 @@ LIMIT ${SAMPLE_LIMIT}`,
   }
 }
 
-function buildFinanceChecks(): QuantifiedCheckSpec[] {
+export function buildFinanceChecks(): QuantifiedCheckSpec[] {
   return [
     homeComparisonRateCheck('historical_loan_rates', 'historical', false),
     homeLvrInversionCheck('historical_loan_rates', 'historical', false),

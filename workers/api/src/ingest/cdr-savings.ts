@@ -24,6 +24,7 @@ import {
 import { isCdrSavingsProduct, isCdrTermDepositProduct } from './cdr/product-classification.js'
 import type { FetchJsonResult } from './cdr/http.js'
 import type { EnvBindings, LenderConfig } from '../types.js'
+import { log } from '../utils/logger.js'
 
 type FetchEnvBindings = Pick<
   EnvBindings,
@@ -128,7 +129,8 @@ function isBonusOnlyTermDepositRate(rate: JsonRecord, interestRate: number): boo
 /**
  * historical_term_deposit_rates upserts on (bank, collection_date, product_id, term_months,
  * deposit_tier, interest_payment) — not on interest_rate. Multiple CDR rows mapping to the same key
- * must not depend on array iteration order; keep the headline rate (max) per dimension bucket.
+ * must not depend on array iteration order. Only select a headline rate (max) for established
+ * payment dimensions. An unresolved disclosure cannot identify the payable option.
  */
 function dedupeTermDepositRowsByUpsertDimensions(rows: NormalizedTdRow[]): NormalizedTdRow[] {
   const key = (row: NormalizedTdRow) => `${row.termMonths}\u0001${row.depositTier}\u0001${row.interestPayment}`
@@ -143,6 +145,18 @@ function dedupeTermDepositRowsByUpsertDimensions(rows: NormalizedTdRow[]): Norma
   for (const group of buckets.values()) {
     if (group.length === 1) {
       out.push(group[0])
+      continue
+    }
+    const first = group[0]
+    if ((first.interestPayment === 'unknown' || first.interestPayment === 'conflicting') &&
+        group.some(row => row.interestRate !== first.interestRate)) {
+      log.warn('ingest', 'td_unresolved_payment_collision', {
+        context: {
+          bank: first.bankName, productId: first.productId, collectionDate: first.collectionDate,
+          termMonths: first.termMonths, depositTier: first.depositTier, interestPayment: first.interestPayment,
+          sourceUrl: first.sourceUrl, rates: group.map(row => row.interestRate),
+        },
+      })
       continue
     }
     const sorted = [...group].sort((a, b) => {
@@ -263,7 +277,7 @@ export function parseTermDepositRatesFromDetail(input: {
       text: paymentText,
       applicationType: getText(rate.applicationType),
       applicationFrequency: getText(rate.applicationFrequency),
-      termMonths,
+      termDuration: additionalValue,
     })
 
     let confidence = 0.93

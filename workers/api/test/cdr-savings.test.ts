@@ -3,6 +3,7 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parseTermDepositRatesFromDetail } from '../src/ingest/cdr-savings'
+import { normalizeInterestPayment } from '../src/ingest/normalize-savings'
 import type { LenderConfig } from '../src/types'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -70,6 +71,53 @@ const WESTPAC_TD_DETAIL = {
     },
   ],
 }
+
+describe('16 December term deposit payment disclosures', () => {
+  const { cases, collectionDate } = JSON.parse(readFileSync(resolve(FIXTURES_DIR, 'real-td-payment-disclosures-20261216.json'), 'utf8'))
+
+  it.each([
+    ['BOQ Specialist', 'at_maturity'],
+    ['Judo Bank', 'at_maturity'],
+    ['CommBank', 'four_weekly'],
+    ['Bank of Sydney', 'at_maturity'],
+    ['Bank of China', 'at_maturity'],
+    ['BNK Bank (Goldfields Money_BCHL)', 'at_maturity'],
+    ['Bank First', 'unknown'],
+    ['Horizon Bank', 'unknown'],
+    ['Traditional Credit Union', 'unknown'],
+    ['Beyond Bank Australia', 'conflicting'],
+    ['BCU Bank', 'conflicting'],
+    ['Defence Bank', 'conflicting'],
+    ['P&N Bank', 'conflicting'],
+  ])('reconciles %s payment clauses independently of the calculation interval', (provider, expected) => {
+    const { disclosure } = cases[provider]
+    expect(normalizeInterestPayment({
+      ...disclosure, termDuration: disclosure.additionalValue, text: disclosure.additionalInfo,
+    })).toBe(expected)
+  })
+
+  function parseDisclosure(provider: string) {
+    const { sourceUrl, data } = cases[provider]
+    return parseTermDepositRatesFromDetail({
+      lender: {
+        code: new URL(sourceUrl).hostname, name: provider, canonical_bank_name: provider,
+        register_brand_name: provider, seed_rate_urls: [], products_endpoint: sourceUrl.slice(0, sourceUrl.lastIndexOf('/')),
+      },
+      detail: data, sourceUrl, collectionDate,
+    })
+  }
+
+  it('recognises a single P119D payment at the end of a P119D term before rounding the term to months', () => {
+    const rows = parseDisclosure('Australian Mutual Bank LTD')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ termMonths: 4, interestPayment: 'at_maturity', interestRate: 5.2 })
+  })
+
+  it.each(['IMB Bank', 'The Capricornian'])('withholds competing %s rates when the payment is unresolved', provider => {
+    expect(cases[provider].data.depositRates).toHaveLength(2)
+    expect(parseDisclosure(provider)).toEqual([])
+  })
+})
 
 describe('parseTermDepositRatesFromDetail', () => {
   it('keeps short fixed terms at maturity when the payment interval is not shorter than the term', () => {
