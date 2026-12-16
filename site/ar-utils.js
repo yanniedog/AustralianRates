@@ -105,20 +105,24 @@
         return raw.replace(/\.0(?=[kKmM]\b)/g, '').replace(/[kKmM]\b/g, function (x) { return x.toLowerCase(); });
     }
 
+    function depositBound(n) {
+        if (n >= 1000000000 && n % 100000000 === 0) return '$' + (n / 1000000000) + 'b';
+        if (n >= 1000000 ? n % 100000 === 0 : n < 1000 || n % 100 === 0) return compactAmount(n);
+        return '$' + n.toLocaleString('en-AU', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+    }
+
     function formatDepositTier(value, minValue, maxValue) {
         var raw = asText(value);
-        // These two CDR tier keys encode open-ended bands with a placeholder ceiling.
-        if (raw === '$500k-$1000000.0m' || raw === '$500k-$1000000m') return '$500k+';
-        if (raw === '$2.0m-$1000000.0m' || raw === '$2m-$1000000m') return 'Over $2m';
+        // Provider-specific open-ended labels come from the API. A raw filter key alone is ambiguous.
 
         var min = Number(minValue);
         var max = Number(maxValue);
-        var hasMin = Number.isFinite(min);
-        var hasMax = Number.isFinite(max);
+        var hasMin = !!asText(minValue) && Number.isFinite(min);
+        var hasMax = !!asText(maxValue) && Number.isFinite(max);
         if (hasMin || hasMax) {
-            if (hasMin && hasMax) return compactAmount(min) + ' to ' + compactAmount(max);
-            if (hasMin) return compactAmount(min) + '+';
-            if (hasMax) return 'Up to ' + compactAmount(max);
+            if (hasMin && hasMax) return depositBound(min) + ' to ' + depositBound(max);
+            if (hasMin) return depositBound(min) + '+';
+            if (hasMax) return 'Up to ' + depositBound(max);
         }
 
         if (!raw) return '';

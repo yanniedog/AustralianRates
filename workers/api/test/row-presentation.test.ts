@@ -1,3 +1,4 @@
+import { savingsTierLabels } from '../src/db/savings/filters'
 import { describe, expect, it } from 'vitest'
 import {
   cleanConditionsText,
@@ -8,6 +9,20 @@ import {
 } from '../src/utils/row-presentation'
 
 describe('row presentation', () => {
+  it('preserves finite Great Southern stepped boundaries and raw filter identity', () => {
+    const row = { bank_name: 'Great Southern Bank', deposit_tier: '$5.0k-$1000.0m', min_balance: 4999.99, max_balance: 999999999.99 }
+    expect(presentSavingsRow(row).deposit_tier_display).toBe('$4,999.99 to $999,999,999.99')
+    expect(savingsTierLabels([row, { ...row }])).toEqual({ [row.deposit_tier]: '$4,999.99 to $999,999,999.99' })
+    expect(savingsTierLabels([row, { ...row, min_balance: 5000 }, row])).toEqual({})
+    expect(presentSavingsRow({ ...row, min_balance: 0, max_balance: 4999.99 }).deposit_tier_display).toBe('$0 to $4,999.99')
+  })
+
+  it('withholds the global label when an open and a finite range share a key', () => {
+    const row = { bank_name: 'ING', deposit_tier: '$2m-$1000000m', min_balance: 2000000.01, max_balance: 999999999999.99 }
+    expect(savingsTierLabels([row])[row.deposit_tier]).toBe('Over $2m')
+    expect(savingsTierLabels([row, { ...row, bank_name: 'Other' }])).toEqual({})
+  })
+
   it('canonicalizes legacy retrieval_type values to present scrape', () => {
     const row = presentHomeLoanRow({
       retrieval_type: 'cdr_live',
