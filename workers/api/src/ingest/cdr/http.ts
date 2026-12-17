@@ -1,6 +1,7 @@
 import type { FetchRetryEnv, FetchWithTimeoutMeta } from '../../utils/fetch-with-timeout.js'
 import { FetchWithTimeoutError, fetchWithTimeout, hostFromUrl } from '../../utils/fetch-with-timeout.js'
 import { log } from '../../utils/logger.js'
+import { isVersionRejection, matchesRequestedProduct, productEndpointVersions } from './product-versions.js'
 
 export type FetchJsonResult = {
   ok: boolean
@@ -135,14 +136,14 @@ function parseSupportedVersions(body: string): number[] {
     return available[1]
       .split(',')
       .map((x) => Number(x.trim()))
-      .filter((x) => Number.isFinite(x))
+      .filter((x) => Number.isSafeInteger(x) && x >= 1 && x <= 7)
   }
 
   const range = body.match(/Minimum version supported is\s*(\d+)\s*and\s*Maximum version supported is\s*(\d+)/i)
   if (!range) return []
   const min = Number(range[1])
-  const max = Number(range[2])
-  if (!Number.isFinite(min) || !Number.isFinite(max) || min > max) return []
+  const max = Math.min(7, Number(range[2]))
+  if (!Number.isSafeInteger(min) || min < 1 || min > max) return []
   return Array.from({ length: max - min + 1 }, (_item, index) => max - index)
 }
 
@@ -159,12 +160,13 @@ type UnsupportedVersionProbe = {
  * returning 400/406 UnsupportedVersion when `x-min-v` falls below their supported minimum
  * (e.g. Min=4 Max=6), even when the intersection with our range would be non-empty. A
  * strict `x-min-v = x-v` probe is unambiguous: each attempt asks for exactly one version
- * and the server either returns that version or rejects. The caller controls the order
- * (highest first) so we still prefer the newest supported version.
+ * and the server either returns that version or rejects. Probe the current
+ * product schema first, then the lender's preferred older versions.
  */
 export async function fetchCdrJson(url: string, versions: number[], context?: FetchRequestContext): Promise<FetchJsonResult> {
   const tried = new Set<number>()
-  const queue = [...versions]
+  const productVersions = productEndpointVersions(url, versions)
+  const queue = productVersions ? [...productVersions] : [...versions]
   const unsupportedVersionProbes: UnsupportedVersionProbe[] = []
   let lastProbe: { status: number; text: string } | null = null
   while (queue.length > 0) {
@@ -188,6 +190,15 @@ export async function fetchCdrJson(url: string, versions: number[], context?: Fe
     lastProbe = { status: res.status, text: res.text }
     const data = parseJsonSafe(res.text)
     if (res.ok && data != null && !hasCdrErrors(data)) {
+      const detail = isRecord(data) && isRecord(data.data) ? data.data : data
+      if (productVersions && !matchesRequestedProduct(url, isRecord(detail) ? detail.productId : undefined)) {
+        log.warn('ingest', 'cdr_product_identity_mismatch', {
+          runId: context?.runId,
+          lenderCode: context?.lenderCode,
+          context: `url=${url} x_v_tried=${version}`,
+        })
+        return { ok: false, status: res.status, url, data, text: res.text }
+      }
       return {
         ok: true,
         status: res.status,
@@ -196,10 +207,13 @@ export async function fetchCdrJson(url: string, versions: number[], context?: Fe
         text: res.text,
       }
     }
+    if (productVersions && !isVersionRejection(res.status, res.text)) {
+      return { ok: false, status: res.status, url, data, text: res.text }
+    }
     if (res.status === 406) {
       const advertised = parseSupportedVersions(res.text)
       for (const x of advertised) {
-        if (!tried.has(x)) queue.push(x)
+        if (!productVersions && !tried.has(x) && !queue.includes(x)) queue.push(x)
       }
       if (advertised.length === 0) {
         unsupportedVersionProbes.push({
@@ -210,7 +224,7 @@ export async function fetchCdrJson(url: string, versions: number[], context?: Fe
     }
   }
 
-  for (const fallbackVersion of [6, 5, 4, 3, 2, 1]) {
+  for (const fallbackVersion of productVersions ? [] : [6, 5, 4, 3, 2, 1]) {
     if (tried.has(fallbackVersion)) continue
     const res = await fetchTextWithRetries(
       url,
