@@ -1,27 +1,36 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { verifyRelease } from '../verify-live-release.mjs'
+import { apiBuild, pagesBuild, verifyIdentity } from '../verify-live-release.mjs'
 
+// Scalar inputs from the production version and health markers. The Worker
+// still used the short version format when Pages published 9bacd170.
 const commit = '9bacd1704a0d272ac81c1f9b3cc056eba12444ab'
-const pages = { commit, branch: 'main', buildTime: '2026-12-07T20:16:45.901Z' }
-const health = { ok: true, service: 'australianrates-api', version: commit + '-20261207T202222Z' }
+const built = '2026-12-07T20:16:45.901Z'
+const service = 'australianrates-api'
+const version = commit + '-20261207T202222Z'
 
-test('require an exact full release on main and a healthy identified API', () => {
-  assert.throws(() => verifyRelease(commit.slice(0, 7), pages, health), /full release commit/)
-  for (const bad of [null, { branch: 'preview' }, { commit: commit.slice(0, 7) }, { buildTime: null }]) {
-    assert.throws(() => verifyRelease(commit, bad && { ...pages, ...bad }, health), /Pages/)
-  }
-  for (const bad of [null, { service: 'archive' }, { ok: false }, { version: '4f198b25-20261207T202222Z' },
-    { version: commit + '-20261340T000000Z' }, { version: '0' + health.version.slice(1) }]) {
-    assert.throws(() => verifyRelease(commit, pages, bad && { ...health, ...bad }), /API/)
+test('require an exact main build with a UTC timestamp', () => {
+  assert.equal(pagesBuild(commit, 'main', commit, built), built)
+  assert.throws(() => pagesBuild(commit.slice(0, 7), 'main', commit, built), /full release commit/)
+  assert.throws(() => pagesBuild(commit, 'preview', commit, built), /Pages/)
+  assert.throws(() => pagesBuild(commit, 'main', commit.slice(0, 7), built), /Pages/)
+  assert.throws(() => pagesBuild(commit, 'main', commit, null), /Pages/)
+})
+
+test('reject unhealthy, partial or different Worker identities', () => {
+  assert.equal(apiBuild(commit, true, service, version), version)
+  assert.throws(() => apiBuild(commit, false, service, version), /API/)
+  assert.throws(() => apiBuild(commit, true, 'archive', version), /API/)
+  for (const invalid of [null, '4f198b25-20261207T202222Z', commit + '-20261340T000000Z', '0' + version.slice(1)]) {
+    assert.throws(() => apiBuild(commit, true, service, invalid), /API/)
   }
 })
 
-test('compare both build identities across the entire suite, even on a same-source redeploy', () => {
-  const receipt = verifyRelease(commit, pages, health)
+test('detect a same-source redeploy of either service during verification', () => {
+  const receipt = verifyIdentity(commit, built, version)
   assert.match(receipt, /^[0-9a-f]{64}$/)
-  assert.equal(verifyRelease(commit, pages, health, receipt), receipt)
-  assert.throws(() => verifyRelease(commit, { ...pages, buildTime: '2026-12-08T00:01:02.123Z' }, health, receipt), /changed/)
-  assert.throws(() => verifyRelease(commit, pages, { ...health, version: commit + '-20261208T102211Z' }, receipt), /changed/)
-  assert.throws(() => verifyRelease(commit, pages, health, ''), /changed/)
+  assert.equal(verifyIdentity(commit, built, version, receipt), receipt)
+  assert.throws(() => verifyIdentity(commit, '2026-12-08T00:01:02.123Z', version, receipt), /changed/)
+  assert.throws(() => verifyIdentity(commit, built, commit + '-20261208T102211Z', receipt), /changed/)
+  assert.throws(() => verifyIdentity(commit, built, version, ''), /changed/)
 })
