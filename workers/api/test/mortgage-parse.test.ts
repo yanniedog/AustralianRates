@@ -279,7 +279,7 @@ describe('mortgage detail parsing', () => {
         securityPurpose: 'owner_occupied',
         repaymentType: 'principal_and_interest',
         rateStructure: 'variable',
-        lvrTier: 'lvr_60-70%',
+        lvrTier: 'lvr_0-70%',
         interestRate: 5.89,
         comparisonRate: 6.27,
         annualFee: 395,
@@ -388,7 +388,7 @@ describe('mortgage detail parsing', () => {
     expect(rows[0]).toEqual(
       expect.objectContaining({
         productId: 'HOME EQUITY P',
-        lvrTier: 'lvr_70-80%',
+        lvrTier: 'lvr_0-80%',
         comparisonRate: null,
         confidenceScore: 0.93,
       }),
@@ -418,5 +418,30 @@ describe('mortgage detail parsing', () => {
         comparisonRate: 7.75,
       }),
     )
+  })
+})
+
+describe('Clear Path CDR price eligibility', () => {
+  it('retains both general and new-lending rates at the 95% ceiling', () => {
+    const fixture = JSON.parse(readFileSync(resolve(FIXTURES_DIR, 'real-boq-clear-path-lvr-20261217.json'), 'utf8'))
+    const rows = parseRatesFromDetail({
+      lender: {
+        code: 'boq', name: 'Bank of Queensland', canonical_bank_name: 'Bank of Queensland',
+        register_brand_name: 'Bank of Queensland Limited', seed_rate_urls: [],
+      },
+      detail: fixture.data,
+      sourceUrl: `https://api.cds.boq.com.au/cds-au/v1/banking/products/${fixture.data.productId}`,
+      collectionDate: fixture.collectionDate,
+    })
+    expect(rows).toHaveLength(14)
+    const keys = rows.map(r => [r.securityPurpose, r.repaymentType, r.rateStructure, r.lvrTier].join('|'))
+    expect(new Set(keys).size).toBe(rows.length)
+    for (const [securityPurpose, general, specific] of [
+      ['investment', 9.37, 7.49], ['owner_occupied', 8.74, 7.09],
+    ] as const) {
+      const applicable = rows.filter(r => r.securityPurpose === securityPurpose && r.repaymentType === 'principal_and_interest')
+      expect(applicable).toContainEqual(expect.objectContaining({ lvrTier: 'lvr_0-95%', interestRate: general }))
+      expect(applicable).toContainEqual(expect.objectContaining({ lvrTier: 'lvr_90-95%', interestRate: specific }))
+    }
   })
 })

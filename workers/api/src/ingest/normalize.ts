@@ -168,6 +168,21 @@ function normalizeLvrBoundaryPercent(value: number): number {
 
 export function normalizeLvrTier(text: string, minLvr?: number | null, maxLvr?: number | null): LvrTierResult {
   if (Number.isFinite(minLvr as number) || Number.isFinite(maxLvr as number)) {
+    if (typeof minLvr === 'number' && typeof maxLvr === 'number') {
+      // CDR expresses the first eligible hundredth above a boundary as e.g. 0.8001.
+      // Treat floating point serialization noise separately from genuine fractional limits.
+      const lower = normalizeLvrBoundaryPercent(minLvr)
+      const upper = normalizeLvrBoundaryPercent(maxLvr)
+      const lo = Math.floor(lower + 1e-8)
+      const hi = Math.round(upper)
+      const aligned = Math.abs(lower - lo) < 1e-8 || Math.abs(lower - lo - 0.01) < 1e-8
+      if (aligned && Math.abs(upper - hi) < 1e-8) {
+        const band = LVR_TIERS.find(tier => tier === `lvr_${lo}-${hi}%`)
+        if (band) return { tier: band, wasDefault: false }
+        if (lo === 0 && hi === 60) return { tier: 'lvr_=60%', wasDefault: false }
+      }
+      return { tier: 'lvr_unspecified', wasDefault: false }
+    }
     const hiRaw = Number.isFinite(maxLvr as number) ? (maxLvr as number) : (minLvr as number)
     const hi = normalizeLvrBoundaryPercent(hiRaw)
     return { tier: tierForBoundary(hi), wasDefault: false }

@@ -75,6 +75,7 @@ function parseLvrFromText(text: string): { min: number | null; max: number | nul
 }
 
 function parseNumericConstraintValue(value: unknown): number | null {
+  if ((typeof value !== 'string' && typeof value !== 'number') || String(value).trim() === '') return null
   const raw = Number(value)
   return Number.isFinite(raw) ? raw : null
 }
@@ -115,6 +116,13 @@ function rateVariantSignature(rate: JsonRecord): string {
     .join('|')
 }
 
+function isLvrTier(tier: JsonRecord): boolean {
+  const unit = getText(tier.unitOfMeasure).trim().toUpperCase()
+  if (unit && unit !== 'PERCENT') return false
+  const name = getText(tier.name).toLowerCase()
+  return /\b(?:lvr|ltv|loan[ -]to[ -]value)\b/.test(name)
+}
+
 function inferLvrBoundsFromSiblingRates(rate: JsonRecord, rates: JsonRecord[]): { min: number | null; max: number | null } | null {
   const signature = rateVariantSignature(rate)
   let inferredMax: number | null = null
@@ -124,6 +132,7 @@ function inferLvrBoundsFromSiblingRates(rate: JsonRecord, rates: JsonRecord[]): 
     const siblingTierBounds = siblingBounds ?? (() => {
       const tiers = asArray(sibling.tiers).filter(isRecord)
       for (const tier of tiers) {
+        if (!isLvrTier(tier)) continue
         const minimumValue = parseNumericConstraintValue(tier.minimumValue)
         const maximumValue = parseNumericConstraintValue(tier.maximumValue)
         if (minimumValue != null || maximumValue != null) {
@@ -154,10 +163,9 @@ function parseLvrBounds(rate: JsonRecord, detail: JsonRecord, allRates: JsonReco
 
   const tiers = asArray(rate.tiers).filter(isRecord)
   for (const tier of tiers) {
-    const tierName = pickText(tier, ['name', 'unitOfMeasure', 'rateApplicationMethod']).toLowerCase()
-    if (!tierName.includes('lvr') && !tierName.includes('loan to value')) continue
-    const min = Number.isFinite(Number(tier.minimumValue)) ? Number(tier.minimumValue) : null
-    const max = Number.isFinite(Number(tier.maximumValue)) ? Number(tier.maximumValue) : null
+    if (!isLvrTier(tier)) continue
+    const min = parseNumericConstraintValue(tier.minimumValue)
+    const max = parseNumericConstraintValue(tier.maximumValue)
     if (min != null || max != null) return { min, max }
   }
 
