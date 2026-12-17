@@ -445,3 +445,27 @@ describe('Clear Path CDR price eligibility', () => {
     }
   })
 })
+
+describe('CDR fixed period identity', () => {
+  it('keeps all five quote periods for BOQ and Macquarie in source order', () => {
+    const fixtures = JSON.parse(readFileSync(resolve(FIXTURES_DIR, 'real-fixed-rate-terms-20261217.json'), 'utf8'))
+    for (const fixture of fixtures) {
+      const rows = parseRatesFromDetail({
+        lender: {
+          code: fixture.code, name: fixture.bank, canonical_bank_name: fixture.bank,
+          register_brand_name: fixture.bank, seed_rate_urls: [],
+        },
+        detail: fixture.data, sourceUrl: fixture.url, collectionDate: fixture.collectionDate,
+      })
+      expect(rows).toHaveLength(5)
+      expect(new Set(rows.map(row => row.rateStructure)).size).toBe(5)
+      for (const [index, row] of rows.entries()) {
+        const raw = fixture.data.lendingRates[index]
+        const quantity = Number(raw.additionalValue.slice(1, -1))
+        const years = raw.additionalValue.endsWith('M') ? quantity / 12 : quantity
+        expect(row.rateStructure).toBe(`fixed_${years}yr`)
+        expect(row.interestRate).toBeCloseTo(Number(raw.rate) * 100, 6)
+      }
+    }
+  })
+})

@@ -1,0 +1,292 @@
+[
+  {
+    "sourceSha256": "02304f977263771f95d006033a8fd9df1a40245a99f01a6e8475e70a8b0becb1",
+    "collectionDate": "2026-12-17",
+    "url": "https://api.cds.boq.com.au/cds-au/v1/banking/products/51906e88-5c03-ee11-8f6e-00224814d330",
+    "bank": "Bank of Queensland",
+    "code": "boq",
+    "indices": [
+      1,
+      2,
+      6,
+      10,
+      14
+    ],
+    "data": {
+      "productId": "51906e88-5c03-ee11-8f6e-00224814d330",
+      "productCategory": "RESIDENTIAL_MORTGAGES",
+      "name": "Fixed Rate Home Loan",
+      "constraints": [
+        {
+          "constraintType": "MIN_LVR",
+          "additionalValue": "0.0000000000",
+          "additionalInfo": "Minimum LVR",
+          "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/fixed-rate-home-loan"
+        },
+        {
+          "constraintType": "MAX_LVR",
+          "additionalValue": "0.9500000000",
+          "additionalInfo": "Maximum LVR",
+          "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/fixed-rate-home-loan"
+        }
+      ],
+      "lendingRates": [
+        {
+          "rate": "0.0709000000000000",
+          "calculationFrequency": "P1D",
+          "applicationType": "PERIODIC",
+          "applicationFrequency": "P1M",
+          "additionalValue": "P36M",
+          "additionalInfo": "Investor, Interest only, 3 years fixed discount rate - max 90% LVR",
+          "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/fixed-rate-home-loan",
+          "tiers": [
+            {
+              "name": "LVR",
+              "unitOfMeasure": "PERCENT",
+              "minimumValue": "0.8001",
+              "maximumValue": "0.9",
+              "rateApplicationMethod": "WHOLE_BALANCE"
+            }
+          ],
+          "lendingRateType": "FIXED",
+          "comparisonRate": "0.0717000000000000",
+          "interestPaymentDue": "IN_ARREARS",
+          "repaymentType": "INTEREST_ONLY",
+          "loanPurpose": "INVESTMENT"
+        },
+        {
+          "rate": "0.0714000000000000",
+          "calculationFrequency": "P1D",
+          "applicationType": "PERIODIC",
+          "applicationFrequency": "P1M",
+          "additionalValue": "P48M",
+          "additionalInfo": "Investor, Principal & Interest, 4 years fixed discount rate - max LVR 80%",
+          "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/fixed-rate-home-loan",
+          "tiers": [
+            {
+              "name": "LVR",
+              "unitOfMeasure": "PERCENT",
+              "minimumValue": "0",
+              "maximumValue": "0.8",
+              "rateApplicationMethod": "WHOLE_BALANCE"
+            }
+          ],
+          "lendingRateType": "FIXED",
+          "comparisonRate": "0.0704000000000000",
+          "interestPaymentDue": "IN_ARREARS",
+          "repaymentType": "PRINCIPAL_AND_INTEREST",
+          "loanPurpose": "INVESTMENT"
+        },
+        {
+          "rate": "0.0724000000000000",
+          "calculationFrequency": "P1D",
+          "applicationType": "PERIODIC",
+          "applicationFrequency": "P1M",
+          "additionalValue": "P60M",
+          "additionalInfo": "Investor, Principal & Interest, 5 years fixed discount rate - max LVR 90%",
+          "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/fixed-rate-home-loan",
+          "tiers": [
+            {
+              "name": "LVR",
+              "unitOfMeasure": "PERCENT",
+              "minimumValue": "0.8001",
+              "maximumValue": "0.9",
+              "rateApplicationMethod": "WHOLE_BALANCE"
+            }
+          ],
+          "lendingRateType": "FIXED",
+          "comparisonRate": "0.0725000000000000",
+          "interestPaymentDue": "IN_ARREARS",
+          "repaymentType": "PRINCIPAL_AND_INTEREST",
+          "loanPurpose": "INVESTMENT"
+        },
+        {
+          "rate": "0.0714000000000000",
+          "calculationFrequency": "P1D",
+          "applicationType": "PERIODIC",
+          "applicationFrequency": "P1M",
+          "additionalValue": "P24M",
+          "additionalInfo": "Owner Occupier, Principal & Interest, 2 years",
+          "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/fixed-rate-home-loan",
+          "tiers": [
+            {
+              "name": "LVR",
+              "unitOfMeasure": "PERCENT",
+              "minimumValue": "0",
+              "maximumValue": "0.95",
+              "rateApplicationMethod": "WHOLE_BALANCE"
+            }
+          ],
+          "lendingRateType": "FIXED",
+          "comparisonRate": "0.0851000000000000",
+          "interestPaymentDue": "IN_ARREARS",
+          "repaymentType": "PRINCIPAL_AND_INTEREST",
+          "loanPurpose": "OWNER_OCCUPIED"
+        },
+        {
+          "rate": "0.0780000000000000",
+          "calculationFrequency": "P1D",
+          "applicationType": "PERIODIC",
+          "applicationFrequency": "P1M",
+          "additionalValue": "P12M",
+          "additionalInfo": "Investor, Interest Prepaid, 1 year",
+          "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/fixed-rate-home-loan",
+          "tiers": [
+            {
+              "name": "LVR",
+              "unitOfMeasure": "PERCENT",
+              "minimumValue": "0",
+              "maximumValue": "0.8",
+              "rateApplicationMethod": "WHOLE_BALANCE"
+            }
+          ],
+          "lendingRateType": "FIXED",
+          "comparisonRate": "0.0930000000000000",
+          "interestPaymentDue": "IN_ADVANCE",
+          "repaymentType": "INTEREST_ONLY",
+          "loanPurpose": "INVESTMENT"
+        }
+      ]
+    }
+  },
+  {
+    "sourceSha256": "071a86c4319dc438fcaf4122107cd326ba6792d77cb6e40a334956a38ec19be1",
+    "collectionDate": "2026-12-17",
+    "url": "https://api.macquariebank.io/cds-au/v1/banking/products/LN001MBLBAS001",
+    "bank": "Macquarie Bank",
+    "code": "macquarie",
+    "indices": [
+      6,
+      9,
+      12,
+      15,
+      18
+    ],
+    "data": {
+      "productId": "LN001MBLBAS001",
+      "productCategory": "RESIDENTIAL_MORTGAGES",
+      "name": "Macquarie Basic Home Loan",
+      "constraints": [
+        {
+          "constraintType": "MIN_LIMIT",
+          "additionalInfo": "Minimum new loan amount $150,000.",
+          "additionalInfoUri": "https://www.macquarie.com.au/home-loans/basic-home-loan.html#tab-panels-0-loan-limits",
+          "additionalValue": "150000.00"
+        },
+        {
+          "constraintType": "MAX_LIMIT",
+          "additionalInfo": "Maximum new loan amount $10,000,000.",
+          "additionalInfoUri": "https://www.macquarie.com.au/home-loans/basic-home-loan.html#tab-panels-0-loan-limits",
+          "additionalValue": "10000000.00"
+        }
+      ],
+      "lendingRates": [
+        {
+          "lendingRateType": "FIXED",
+          "rate": "0.0649",
+          "additionalInfoUri": "https://www.macquarie.com.au/home-loans/home-loan-rates.html",
+          "additionalValue": "P1Y",
+          "applicationFrequency": "P1M",
+          "calculationFrequency": "P1D",
+          "comparisonRate": "0.0656",
+          "interestPaymentDue": "IN_ARREARS",
+          "loanPurpose": "OWNER_OCCUPIED",
+          "repaymentType": "PRINCIPAL_AND_INTEREST",
+          "tiers": [
+            {
+              "name": "Basic owner occupied principal and interest max LVR 70% fixed rate",
+              "unitOfMeasure": "PERCENT",
+              "minimumValue": 0,
+              "maximumValue": 0.7,
+              "rateApplicationMethod": "WHOLE_BALANCE"
+            }
+          ]
+        },
+        {
+          "lendingRateType": "FIXED",
+          "rate": "0.0659",
+          "additionalInfoUri": "https://www.macquarie.com.au/home-loans/home-loan-rates.html",
+          "additionalValue": "P2Y",
+          "applicationFrequency": "P1M",
+          "calculationFrequency": "P1D",
+          "comparisonRate": "0.0658",
+          "interestPaymentDue": "IN_ARREARS",
+          "loanPurpose": "OWNER_OCCUPIED",
+          "repaymentType": "PRINCIPAL_AND_INTEREST",
+          "tiers": [
+            {
+              "name": "Basic owner occupied principal and interest max LVR 70% fixed rate",
+              "unitOfMeasure": "PERCENT",
+              "minimumValue": 0,
+              "maximumValue": 0.7,
+              "rateApplicationMethod": "WHOLE_BALANCE"
+            }
+          ]
+        },
+        {
+          "lendingRateType": "FIXED",
+          "rate": "0.0659",
+          "additionalInfoUri": "https://www.macquarie.com.au/home-loans/home-loan-rates.html",
+          "additionalValue": "P3Y",
+          "applicationFrequency": "P1M",
+          "calculationFrequency": "P1D",
+          "comparisonRate": "0.0658",
+          "interestPaymentDue": "IN_ARREARS",
+          "loanPurpose": "OWNER_OCCUPIED",
+          "repaymentType": "PRINCIPAL_AND_INTEREST",
+          "tiers": [
+            {
+              "name": "Basic owner occupied principal and interest max LVR 70% fixed rate",
+              "unitOfMeasure": "PERCENT",
+              "minimumValue": 0,
+              "maximumValue": 0.7,
+              "rateApplicationMethod": "WHOLE_BALANCE"
+            }
+          ]
+        },
+        {
+          "lendingRateType": "FIXED",
+          "rate": "0.0664",
+          "additionalInfoUri": "https://www.macquarie.com.au/home-loans/home-loan-rates.html",
+          "additionalValue": "P4Y",
+          "applicationFrequency": "P1M",
+          "calculationFrequency": "P1D",
+          "comparisonRate": "0.0660",
+          "interestPaymentDue": "IN_ARREARS",
+          "loanPurpose": "OWNER_OCCUPIED",
+          "repaymentType": "PRINCIPAL_AND_INTEREST",
+          "tiers": [
+            {
+              "name": "Basic owner occupied principal and interest max LVR 70% fixed rate",
+              "unitOfMeasure": "PERCENT",
+              "minimumValue": 0,
+              "maximumValue": 0.7,
+              "rateApplicationMethod": "WHOLE_BALANCE"
+            }
+          ]
+        },
+        {
+          "lendingRateType": "FIXED",
+          "rate": "0.0664",
+          "additionalInfoUri": "https://www.macquarie.com.au/home-loans/home-loan-rates.html",
+          "additionalValue": "P5Y",
+          "applicationFrequency": "P1M",
+          "calculationFrequency": "P1D",
+          "comparisonRate": "0.0661",
+          "interestPaymentDue": "IN_ARREARS",
+          "loanPurpose": "OWNER_OCCUPIED",
+          "repaymentType": "PRINCIPAL_AND_INTEREST",
+          "tiers": [
+            {
+              "name": "Basic owner occupied principal and interest max LVR 70% fixed rate",
+              "unitOfMeasure": "PERCENT",
+              "minimumValue": 0,
+              "maximumValue": 0.7,
+              "rateApplicationMethod": "WHOLE_BALANCE"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

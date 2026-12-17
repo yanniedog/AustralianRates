@@ -233,6 +233,21 @@ function structuredPurposeText(rate: JsonRecord, detail: JsonRecord): string {
   return `${pickText(rate, ['loanPurpose'])} ${pickText(detail, ['loanPurpose'])}`.trim()
 }
 
+// A fixed product can have several durations in the same CDR response.
+// Keep the structured rate term ahead of product text and reversion language.
+function mortgageStructure(type: string, duration: string, fallback: string): NormalizedRateRow['rateStructure'] {
+  if (type === 'FIXED') {
+    switch (duration.trim().toUpperCase()) {
+      case 'P1Y': case 'P12M': return 'fixed_1yr'
+      case 'P2Y': case 'P24M': return 'fixed_2yr'
+      case 'P3Y': case 'P36M': return 'fixed_3yr'
+      case 'P4Y': case 'P48M': return 'fixed_4yr'
+      case 'P5Y': case 'P60M': return 'fixed_5yr'
+    }
+  }
+  return normalizeRateStructure(fallback)
+}
+
 export function parseRatesFromDetail(input: {
   lender: LenderConfig
   detail: JsonRecord
@@ -300,7 +315,7 @@ export function parseRatesFromDetail(input: {
         productName,
         securityPurpose,
         repaymentType: normalizeRepaymentType(repaymentText),
-        rateStructure: normalizeRateStructure(rateStructureText),
+        rateStructure: mortgageStructure(lendingRateType, getText(rate.additionalValue), rateStructureText),
         lvrTier: lvrResult.tier,
         featureSet: normalizeFeatureSet(`${productName} ${contextText}`, annualFee),
         hasOffsetAccount: detectExplicitOffsetAccountValue(detail, rate),
