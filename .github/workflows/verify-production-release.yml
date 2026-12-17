@@ -1,0 +1,53 @@
+name: Verify production release
+
+# Read-only. Dispatch after Pages and the API both report the approved main commit.
+on:
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Full 40-character release commit on main
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-release-verification
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+      NPM_CONFIG_FUND: "false"
+      NPM_CONFIG_AUDIT: "false"
+    steps:
+      - name: Require an exact dispatch from main
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$EXPECTED_COMMIT" ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Verify public release identities
+        id: before
+        run: node scripts/verify-live-release.mjs "$EXPECTED_COMMIT"
+      - run: npm ci
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify API, archive, public charts and hosting
+        run: npm run verify:prod -- --scope=full --depth=full
+      - name: Detect changes during verification
+        if: ${{ !cancelled() && steps.before.outcome == 'success' }}
+        env:
+          BEFORE: ${{ steps.before.outputs.identity }}
+        run: |
+          set -euo pipefail
+          test -n "$BEFORE"
+          node scripts/verify-live-release.mjs "$EXPECTED_COMMIT" "$BEFORE"
