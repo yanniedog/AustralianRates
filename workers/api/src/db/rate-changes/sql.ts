@@ -68,6 +68,7 @@ export function buildRateChangeCte(config: RateChangeDatasetConfig): CteBuildRes
         ${config.productKeyExpression} AS product_key,
         ${config.seriesKeyExpression} AS series_key
       FROM ${config.table} h
+      WHERE COALESCE(TRIM(h.quarantine_reason), '') = ''
     ),
     included AS (
       SELECT *
@@ -79,16 +80,19 @@ export function buildRateChangeCte(config: RateChangeDatasetConfig): CteBuildRes
     ordered AS (
       SELECT
         i.*,
-        LAG(i.interest_rate) OVER (
-          PARTITION BY i.series_key
-          ORDER BY i.collection_date ASC, i.parsed_at ASC
-        ) AS prior_snapshot_rate
+        LAG(i.interest_rate) OVER observations AS prior_snapshot_rate,
+        LAG(i.collection_date) OVER observations AS prior_snapshot_date
       FROM included i
+      WINDOW observations AS (
+        PARTITION BY i.series_key, i.product_key
+        ORDER BY i.collection_date ASC, i.parsed_at ASC
+      )
     ),
     change_events AS (
       SELECT
         o.parsed_at AS changed_at,
         o.collection_date,
+        o.prior_snapshot_date AS previous_observation_date,
         o.bank_name,
         o.product_name,
         o.series_key,
@@ -99,18 +103,20 @@ export function buildRateChangeCte(config: RateChangeDatasetConfig): CteBuildRes
         o.run_source
       FROM ordered o
       WHERE o.prior_snapshot_rate IS NOT NULL
+        AND date(o.prior_snapshot_date, '+1 day') = o.collection_date
         AND o.interest_rate != o.prior_snapshot_rate
     ),
     changed AS (
       SELECT
         c.changed_at,
         LAG(c.changed_at) OVER (
-          PARTITION BY c.series_key
+          PARTITION BY c.series_key, c.product_key
           ORDER BY c.collection_date ASC, c.changed_at ASC
         ) AS previous_changed_at,
         c.collection_date,
+        c.previous_observation_date,
         LAG(c.collection_date) OVER (
-          PARTITION BY c.series_key
+          PARTITION BY c.series_key, c.product_key
           ORDER BY c.collection_date ASC, c.changed_at ASC
         ) AS previous_collection_date,
         c.bank_name,
@@ -190,6 +196,7 @@ export function buildRateChangeIncludedCte(
         ${config.productKeyExpression} AS product_key,
         ${config.seriesKeyExpression} AS series_key
       FROM ${config.table} h
+      WHERE COALESCE(TRIM(h.quarantine_reason), '') = ''
     ),
     included AS (
       SELECT *
