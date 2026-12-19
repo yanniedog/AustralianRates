@@ -1,0 +1,357 @@
+{
+  "sourceSha256": "8f7abbc6e9690b03aa14f5ba7d42d41373a4e679e0710b52f393d7b01065e8ca",
+  "collectionDate": "2026-12-17",
+  "data": {
+    "productId": "59906e88-5c03-ee11-8f6e-00224814d330",
+    "productCategory": "RESIDENTIAL_MORTGAGES",
+    "name": "Clear Path Variable Home Loan",
+    "constraints": [
+      {
+        "constraintType": "MIN_LVR",
+        "additionalValue": "0.0000000000",
+        "additionalInfo": "Minimum LVR",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan"
+      },
+      {
+        "constraintType": "MAX_LVR",
+        "additionalValue": "0.9500000000",
+        "additionalInfo": "Maximum LVR",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan"
+      }
+    ],
+    "lendingRates": [
+      {
+        "rate": "0.0679000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Owner occupier, Principal and Interest, max 90% LVR, minimum $150k. New lending only.",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "tiers": [
+          {
+            "name": "LVR",
+            "unitOfMeasure": "PERCENT",
+            "minimumValue": "0.8001",
+            "maximumValue": "0.9",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          },
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "150000.00",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          }
+        ],
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0691000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "PRINCIPAL_AND_INTEREST",
+        "loanPurpose": "OWNER_OCCUPIED"
+      },
+      {
+        "rate": "0.0814000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Owner occupier, Interest Only, max 80% LVR, minimum $150k. New lending only.",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "tiers": [
+          {
+            "name": "LVR",
+            "unitOfMeasure": "PERCENT",
+            "minimumValue": "0",
+            "maximumValue": "0.8",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          },
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "150000.00",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          }
+        ],
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0742000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "INTEREST_ONLY",
+        "loanPurpose": "OWNER_OCCUPIED"
+      },
+      {
+        "rate": "0.0749000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Investor, Principal and Interest, max 95% LVR, minimum $150k. New lending only.",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "tiers": [
+          {
+            "name": "Balance",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "150000.00",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          },
+          {
+            "name": "LVR",
+            "unitOfMeasure": "PERCENT",
+            "minimumValue": "0.9001",
+            "maximumValue": "0.95",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          }
+        ],
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0761000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "PRINCIPAL_AND_INTEREST",
+        "loanPurpose": "INVESTMENT"
+      },
+      {
+        "rate": "0.0704000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Investor, Principal and Interest, max 90% LVR, minimum $150k. New lending only.",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "tiers": [
+          {
+            "name": "LVR",
+            "unitOfMeasure": "PERCENT",
+            "minimumValue": "0.8001",
+            "maximumValue": "0.9",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          },
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "150000.00",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          }
+        ],
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0716000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "PRINCIPAL_AND_INTEREST",
+        "loanPurpose": "INVESTMENT"
+      },
+      {
+        "rate": "0.0937000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Investor, Principal and Interest",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0948000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "PRINCIPAL_AND_INTEREST",
+        "loanPurpose": "INVESTMENT"
+      },
+      {
+        "rate": "0.0839000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Owner occupier, Interest Only, max 90% LVR, minimum $150k. New lending only.",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "tiers": [
+          {
+            "name": "LVR",
+            "unitOfMeasure": "PERCENT",
+            "minimumValue": "0.8001",
+            "maximumValue": "0.9",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          },
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "150000.00",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          }
+        ],
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0762000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "INTEREST_ONLY",
+        "loanPurpose": "OWNER_OCCUPIED"
+      },
+      {
+        "rate": "0.0729000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Investor, Interest Only, max 90% LVR, minimum $150k. New lending only.",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "tiers": [
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "150000.00",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          },
+          {
+            "name": "LVR",
+            "unitOfMeasure": "PERCENT",
+            "minimumValue": "0.8001",
+            "maximumValue": "0.9",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          }
+        ],
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0726000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "INTEREST_ONLY",
+        "loanPurpose": "INVESTMENT"
+      },
+      {
+        "rate": "0.0709000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Owner occupier, Principal and Interest, max 95% LVR, minimum $150k. New lending only.",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "tiers": [
+          {
+            "name": "Balance",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "150000.00",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          },
+          {
+            "name": "LVR",
+            "unitOfMeasure": "PERCENT",
+            "minimumValue": "0.9001",
+            "maximumValue": "0.95",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          }
+        ],
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0721000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "PRINCIPAL_AND_INTEREST",
+        "loanPurpose": "OWNER_OCCUPIED"
+      },
+      {
+        "rate": "0.0874000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Owner occupier, Principal and Interest",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0885000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "PRINCIPAL_AND_INTEREST",
+        "loanPurpose": "OWNER_OCCUPIED"
+      },
+      {
+        "rate": "0.0664000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Owner occupier, Principal and Interest, max 80% LVR, minimum $150k. New lending only.",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "tiers": [
+          {
+            "name": "LVR",
+            "unitOfMeasure": "PERCENT",
+            "minimumValue": "0",
+            "maximumValue": "0.8",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          },
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "150000.00",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          }
+        ],
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0676000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "PRINCIPAL_AND_INTEREST",
+        "loanPurpose": "OWNER_OCCUPIED"
+      },
+      {
+        "rate": "0.0962000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Investor, Interest Only",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0960000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "INTEREST_ONLY",
+        "loanPurpose": "INVESTMENT"
+      },
+      {
+        "rate": "0.0689000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Investor, Interest Only, max 80% LVR, minimum $150k. New lending only.",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "tiers": [
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "150000.00",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          },
+          {
+            "name": "LVR",
+            "unitOfMeasure": "PERCENT",
+            "minimumValue": "0",
+            "maximumValue": "0.8",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          }
+        ],
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0695000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "INTEREST_ONLY",
+        "loanPurpose": "INVESTMENT"
+      },
+      {
+        "rate": "0.0913000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Owner occupier, Interest Only",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0903000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "INTEREST_ONLY",
+        "loanPurpose": "OWNER_OCCUPIED"
+      },
+      {
+        "rate": "0.0679000000000000",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "additionalInfo": "Investor, Principal and Interest, max 80% LVR, minimum $150k. New lending only.",
+        "additionalInfoUri": "https://www.boq.com.au/personal/home-loans/clear-path-variable-home-loan",
+        "tiers": [
+          {
+            "name": "LVR",
+            "unitOfMeasure": "PERCENT",
+            "minimumValue": "0",
+            "maximumValue": "0.8",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          },
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "150000.00",
+            "rateApplicationMethod": "WHOLE_BALANCE"
+          }
+        ],
+        "lendingRateType": "VARIABLE",
+        "comparisonRate": "0.0691000000000000",
+        "interestPaymentDue": "IN_ARREARS",
+        "repaymentType": "PRINCIPAL_AND_INTEREST",
+        "loanPurpose": "INVESTMENT"
+      }
+    ]
+  }
+}
