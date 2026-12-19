@@ -6,6 +6,7 @@ import {
   setLenderDatasetExpectedDetails,
 } from '../../../db/lender-dataset-runs'
 import { getActiveCdrProductRefs } from '../../../db/active-cdr-products'
+import { completeAmpIndex, eligibleAmpSupplements } from '../../../db/amp-catalogue-retry'
 import { getCachedEndpoint } from '../../../db/endpoint-cache'
 import { persistRawPayload } from '../../../db/raw-payloads'
 import { discoverProductsEndpoint } from '../../../ingest/cdr'
@@ -102,6 +103,12 @@ export async function handleDailySavingsLenderJob(env: EnvBindings, job: DailySa
   const tdFallbackFetchEventIdByProductId = new Map<string, number>()
   let savingsIndexSucceeded = false
   let tdIndexSucceeded = false
+  // Never defer a detail when presence finalization can mark a product removed.
+  // Manual repairs and replay tickets always get a fresh probe.
+  const allowCooldown = job.lenderCode === 'amp' && job.runSource === 'scheduled' &&
+    !job.replayTicketId && !job.replayAttempt && isD1EmergencyMinimumWrites(env)
+  let savingsListed: Set<string> | null = null
+  let tdListed: Set<string> | null = null
   const observedUpstreamStatuses: number[] = []
   const observedUpstreamBlocks: Array<{ sourceUrl: string; status: number; reasonCode: string; fetchEventId: number | null }> = []
   const endpointDiagnostics: Array<Record<string, unknown>> = []
@@ -157,6 +164,10 @@ export async function handleDailySavingsLenderJob(env: EnvBindings, job: DailySa
             nextUrl: null as string | null,
           }),
     ])
+    if (allowCooldown) {
+      savingsListed ??= completeAmpIndex(savingsProducts.rawPayloads)
+      tdListed ??= completeAmpIndex(tdProducts.rawPayloads)
+    }
     for (const payload of savingsProducts.rawPayloads) {
       observedUpstreamStatuses.push(payload.status)
     }
@@ -344,7 +355,10 @@ export async function handleDailySavingsLenderJob(env: EnvBindings, job: DailySa
 
   const savingsCatalogSupplementProductIds: string[] = []
   if (shouldFetchSavings && savingsIndexSucceeded) {
-    const refs = await getActiveCdrProductRefs(env.DB, { dataset: 'savings', bankName })
+    const active = await getActiveCdrProductRefs(env.DB, { dataset: 'savings', bankName })
+    const refs = await eligibleAmpSupplements(env.DB, active, {
+      runId: job.runId, dataset: 'savings', collectionDate: job.collectionDate, listed: savingsListed,
+    })
     for (const ref of refs) {
       if (savingsProductEndpointMap.has(ref.productId)) continue
       savingsProductEndpointMap.set(ref.productId, ref.endpointUrl)
@@ -365,7 +379,10 @@ export async function handleDailySavingsLenderJob(env: EnvBindings, job: DailySa
   }
   const tdCatalogSupplementProductIds: string[] = []
   if (shouldFetchTd && tdIndexSucceeded) {
-    const refs = await getActiveCdrProductRefs(env.DB, { dataset: 'term_deposits', bankName })
+    const active = await getActiveCdrProductRefs(env.DB, { dataset: 'term_deposits', bankName })
+    const refs = await eligibleAmpSupplements(env.DB, active, {
+      runId: job.runId, dataset: 'term_deposits', collectionDate: job.collectionDate, listed: tdListed,
+    })
     for (const ref of refs) {
       if (job.lenderCode === 'macquarie' && excludeMacquarieBusinessTermDepositProductId(ref.productId)) continue
       if (tdProductEndpointMap.has(ref.productId)) continue
