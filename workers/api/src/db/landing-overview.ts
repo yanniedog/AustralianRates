@@ -25,8 +25,8 @@ const FEEDS_SQL = `
     parsed_at AS last_parsed_at,
     bank_name AS latest_bank,
     product_name AS latest_product
-  FROM historical_loan_rates
-  WHERE (quarantine_reason IS NULL OR TRIM(quarantine_reason) = '')
+  FROM latest_home_loan_series
+  WHERE COALESCE(is_removed, 0) = 0
   ORDER BY collection_date DESC, parsed_at DESC
   LIMIT 1
 ` as const
@@ -37,8 +37,8 @@ const SAVINGS_FEEDS_SQL = `
     parsed_at AS last_parsed_at,
     bank_name AS latest_bank,
     product_name AS latest_product
-  FROM historical_savings_rates
-  WHERE (quarantine_reason IS NULL OR TRIM(quarantine_reason) = '')
+  FROM latest_savings_series
+  WHERE COALESCE(is_removed, 0) = 0
   ORDER BY collection_date DESC, parsed_at DESC
   LIMIT 1
 ` as const
@@ -49,8 +49,8 @@ const TD_FEEDS_SQL = `
     parsed_at AS last_parsed_at,
     bank_name AS latest_bank,
     product_name AS latest_product
-  FROM historical_term_deposit_rates
-  WHERE (quarantine_reason IS NULL OR TRIM(quarantine_reason) = '')
+  FROM latest_td_series
+  WHERE COALESCE(is_removed, 0) = 0
   ORDER BY collection_date DESC, parsed_at DESC
   LIMIT 1
 ` as const

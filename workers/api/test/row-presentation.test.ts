@@ -82,6 +82,7 @@ describe('row presentation', () => {
   it.each([
     ['Suncorp Bank', '$500k-$1000000.0m', 500_000, 999_999_999_999, '$500k+'],
     ['ING', '$2.0m-$1000000.0m', 2_000_000.01, 999_999_999_999.99, 'Over $2m'],
+    ['Great Southern Bank', '$5.0k-$1000.0m', 4999.99, 999_999_999.99, '$5k+'],
   ])('shows the disclosed open-ended savings tier for %s', (bank, key, min, max, label) => {
     const row = presentSavingsRow({ bank_name: bank, deposit_tier: key, min_balance: min, max_balance: max })
 

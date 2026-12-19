@@ -105,6 +105,15 @@
         return raw.replace(/\.0(?=[kKmM]\b)/g, '').replace(/[kKmM]\b/g, function (x) { return x.toLowerCase(); });
     }
 
+    function isUnboundedDepositMax(max) {
+        return Number.isFinite(max) && max >= 999999999;
+    }
+
+    function isUnboundedDepositTierCeiling(token) {
+        var raw = asText(token).replace(/\s+/g, '').toLowerCase();
+        return raw === '$1000000.0m' || raw === '$1000000m' || raw === '$1000.0m' || raw === '$1000m';
+    }
+
     function formatDepositTier(value, minValue, maxValue) {
         var raw = asText(value);
         // These two CDR tier keys encode open-ended bands with a placeholder ceiling.
@@ -115,6 +124,7 @@
         var max = Number(maxValue);
         var hasMin = Number.isFinite(min);
         var hasMax = Number.isFinite(max);
+        if (isUnboundedDepositMax(max) && hasMin) return compactAmount(min) + '+';
         if (hasMin || hasMax) {
             if (hasMin && hasMax) return compactAmount(min) + ' to ' + compactAmount(max);
             if (hasMin) return compactAmount(min) + '+';
@@ -126,6 +136,10 @@
 
         var range = raw.split('-');
         if (range.length === 2) {
+            if (isUnboundedDepositTierCeiling(range[1])) {
+                var openStart = normalizeAmountToken(range[0]);
+                if (openStart) return openStart + '+';
+            }
             var start = normalizeAmountToken(range[0]);
             var end = normalizeAmountToken(range[1]);
             if (start && end) return start + ' to ' + end;
