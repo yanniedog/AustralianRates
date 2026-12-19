@@ -84,6 +84,26 @@
         if (noteEl && note != null) noteEl.textContent = String(note);
     }
 
+    // ar-dom and ar-filters share one selector for URL restoration, chips,
+    // dirty state and chart requests. The public shell has no filter drawer.
+    function mountTermControl(container) {
+        if (section !== 'term-deposits' || document.getElementById('filter-term-months')) return;
+        var control = document.createElement('select');
+        control.id = 'filter-term-months';
+        control.hidden = true;
+        control.setAttribute('aria-label', 'Term length in months');
+        // Keep the controls usable if the filter request fails. A successful
+        // load replaces these options with the complete published term list.
+        [{ value: '', label: 'All' }].concat(copy.quickPicks).forEach(function (pick) {
+            var option = document.createElement('option');
+            option.value = pick.value;
+            option.textContent = pick.label;
+            control.appendChild(option);
+        });
+        container.appendChild(control);
+    }
+
+    var filtersReady = false;
     function setQuickPickState() {
         var active = '';
         var termEl = document.getElementById('filter-term-months');
@@ -91,6 +111,9 @@
         Array.prototype.slice.call(document.querySelectorAll('[data-quick-term-months]')).forEach(function (button) {
             var value = String(button.getAttribute('data-quick-term-months') || '').trim();
             var selected = !!active && active === value;
+            button.disabled = !filtersReady || !termEl || !Array.prototype.some.call(termEl.options, function (option) {
+                return option.value === value;
+            });
             button.classList.toggle('is-active', selected);
             button.setAttribute('aria-pressed', selected ? 'true' : 'false');
         });
@@ -100,7 +123,7 @@
         var termEl = document.getElementById('filter-term-months');
         var value = String(rawValue || '').trim();
         if (!termEl || !value) return;
-        termEl.value = value;
+        termEl.value = termEl.value === value ? '' : value;
         termEl.dispatchEvent(new Event('change', { bubbles: true }));
         setQuickPickState();
     }
@@ -125,14 +148,18 @@
         ) : '')
         + '</div>';
 
+    mountTermControl(intro);
     root.insertBefore(intro, terminal);
     intro.addEventListener('click', function (event) {
         var button = event.target && event.target.closest ? event.target.closest('[data-quick-term-months]') : null;
-        if (!button) return;
+        if (!button || button.disabled) return;
         event.preventDefault();
         applyQuickTerm(button.getAttribute('data-quick-term-months'));
     });
-    window.addEventListener('ar:filters-state', setQuickPickState);
-    window.setTimeout(setQuickPickState, 0);
+    window.addEventListener('ar:filters-state', function () {
+        filtersReady = true;
+        setQuickPickState();
+    });
+    setQuickPickState();
     window.AR.publicIntro = { setLiveMetric: setLiveMetric, setQuickPickState: setQuickPickState };
 })();
