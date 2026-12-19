@@ -332,13 +332,22 @@ export async function readD1SnapshotCache(
         })
       }
       if (staleStatus?.canServe) {
+        const latestAvailable = options?.latestAvailableCollectionDate ?? null
+        if (
+          typeof latestAvailable === 'string' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(latestAvailable) &&
+          typeof staleStatus.endDate === 'string' &&
+          staleStatus.endDate < latestAvailable
+        ) {
+          return null
+        }
         logPublicCacheServedBoundedStale({
           source: 'snapshot_cache',
           section,
           scope,
           builtAt,
           endDate: staleStatus.endDate,
-          latestAvailableCollectionDate: options?.latestAvailableCollectionDate ?? null,
+          latestAvailableCollectionDate: latestAvailable,
           cacheKind: 'snapshot',
           reason: staleStatus.reason,
         })
