@@ -97,22 +97,24 @@ function normalizeRawDepositTier(value: unknown): string {
   return normalizeAmountToken(raw)
 }
 
-/** CDR providers encode open-ended bands with billion-scale placeholder ceilings. */
-export function isUnboundedDepositMax(max: number | null): boolean {
-  return max != null && max >= 999_999_999
+// Never round a finite deposit boundary into another tier (e.g. 4,999.99 to 5k).
+function formatDepositBound(value: number): string {
+  if (value >= 1_000_000_000 && value % 100_000_000 === 0) return `$${value / 1_000_000_000}b`
+  if (value >= 1_000_000 ? value % 100_000 === 0 : value < 1_000 || value % 100 === 0) {
+    return formatCompactAmount(value)
+  }
+  return '$' + value.toLocaleString('en-AU', {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2,
+  })
 }
 
 function formatDepositTierDisplay(rawTier: unknown, minValue: unknown, maxValue: unknown): string {
   const min = asNumber(minValue)
   const max = asNumber(maxValue)
-  if (isUnboundedDepositMax(max)) {
-    if (min != null) return `${formatCompactAmount(min)}+`
-    return 'All balances'
-  }
   if (min != null || max != null) {
-    if (min != null && max != null) return `${formatCompactAmount(min)} to ${formatCompactAmount(max)}`
-    if (min != null) return `${formatCompactAmount(min)}+`
-    if (max != null) return `Up to ${formatCompactAmount(max)}`
+    if (min != null && max != null) return `${formatDepositBound(min)} to ${formatDepositBound(max)}`
+    if (min != null) return `${formatDepositBound(min)}+`
+    if (max != null) return `Up to ${formatDepositBound(max)}`
   }
 
   const raw = asText(rawTier)
@@ -365,13 +367,12 @@ export function presentSavingsRow<T extends RowRecord>(row: T): T & Record<strin
   }
 }
 
-function savingsDepositTierDisplay(row: RowRecord): string {
+export function savingsDepositTierDisplay(row: RowRecord): string {
   const min = asNumber(row.min_balance)
   const max = asNumber(row.max_balance)
   // The providers disclose these tiers as open-ended. Keep the raw bounds and tier keys for queries.
   if (row.bank_name === 'Suncorp Bank' && min === 500_000 && max === 999_999_999_999) return '$500k+'
   if (row.bank_name === 'ING' && min === 2_000_000.01 && max === 999_999_999_999.99) return 'Over $2m'
-  if (isUnboundedDepositMax(max) && min != null) return `${formatCompactAmount(min)}+`
   return formatDepositTierDisplay(row.deposit_tier, min, max)
 }
 

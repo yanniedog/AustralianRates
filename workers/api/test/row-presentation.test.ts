@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
+import { savingsTierLabels } from '../src/db/savings/filters'
+import tiers from './fixtures/real-savings-tier-bounds.json'
 import {
   cleanConditionsText,
   presentCoreRowFields,
@@ -8,6 +13,26 @@ import {
 } from '../src/utils/row-presentation'
 
 describe('row presentation', () => {
+  it('preserves exact stepped boundaries and the legacy filter key', () => {
+    const [upper, lower, other] = tiers
+    const presented = presentSavingsRow(upper)
+    expect(presented.deposit_tier).toBe(upper.deposit_tier)
+    expect(presented.deposit_tier_display).toBe('$4,999.99 to $999,999,999.99')
+    expect(presentSavingsRow(lower).deposit_tier_display).toBe('$0 to $4,999.99')
+    expect(presentSavingsRow(other).deposit_tier_display).toBe('$0 to $4,999')
+    expect(savingsTierLabels([upper, upper])).toEqual({ [upper.deposit_tier]: presented.deposit_tier_display })
+  })
+
+  it('withholds ambiguous labels and retains provider-specific open tiers', () => {
+    const [upper, lower, other, ing, suncorp] = tiers
+    expect(lower.deposit_tier).toBe(other.deposit_tier)
+    expect(savingsTierLabels([...tiers, lower])).toEqual({
+      [upper.deposit_tier]: '$4,999.99 to $999,999,999.99',
+      [ing.deposit_tier]: 'Over $2m',
+      [suncorp.deposit_tier]: '$500k+',
+    })
+  })
+
   it('canonicalizes legacy retrieval_type values to present scrape', () => {
     const row = presentHomeLoanRow({
       retrieval_type: 'cdr_live',
@@ -80,15 +105,34 @@ describe('row presentation', () => {
   })
 
   it.each([
-    ['Suncorp Bank', '$500k-$1000000.0m', 500_000, 999_999_999_999, '$500k+'],
-    ['ING', '$2.0m-$1000000.0m', 2_000_000.01, 999_999_999_999.99, 'Over $2m'],
-    ['Great Southern Bank', '$5.0k-$1000.0m', 4999.99, 999_999_999.99, '$5k+'],
-  ])('shows the disclosed open-ended savings tier for %s', (bank, key, min, max, label) => {
-    const row = presentSavingsRow({ bank_name: bank, deposit_tier: key, min_balance: min, max_balance: max })
-
+    [tiers[3], 'Over $2m'],
+    [tiers[4], '$500k+'],
+  ] as const)('shows the disclosed open-ended savings tier for %o', (input, label) => {
+    const row = presentSavingsRow(input)
     expect(row.deposit_tier_display).toBe(label)
-    expect(row.deposit_tier).toBe(key)
-    expect(row.max_balance).toBe(max)
+    expect(row.deposit_tier).toBe(input.deposit_tier)
+    expect(row.max_balance).toBe(input.max_balance)
+  })
+
+  it('uses exact API labels in shared menu and chart formatting once filters load', () => {
+    const script = readFileSync(resolve(process.cwd(), '..', '..', 'site', 'ar-utils.js'), 'utf8')
+    const labels = savingsTierLabels(tiers)
+    const window = { AR: {} } as {
+      AR: {
+        utils: { formatFilterValue: (field: string, key: string) => string }
+        filters?: { getFiltersPayload: () => { deposit_tier_labels: typeof labels } }
+      }
+    }
+    runInNewContext(script, { window })
+    const format = window.AR.utils.formatFilterValue
+    const [upper, lower, , ing, suncorp] = tiers
+    const fallback = format('deposit_tier', lower.deposit_tier)
+    expect(format('deposit_tier', ing.deposit_tier)).not.toBe('Over $2m')
+    window.AR.filters = { getFiltersPayload: () => ({ deposit_tier_labels: labels }) }
+    expect(format('deposit_tier', upper.deposit_tier)).toBe('$4,999.99 to $999,999,999.99')
+    expect(format('deposit_tier', ing.deposit_tier)).toBe('Over $2m')
+    expect(format('deposit_tier', suncorp.deposit_tier)).toBe('$500k+')
+    expect(format('deposit_tier', lower.deposit_tier)).toBe(fallback)
   })
 
   it('cleans conditions by removing machine fragments and duplicates', () => {

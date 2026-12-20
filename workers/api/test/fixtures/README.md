@@ -3,6 +3,7 @@
 All fixtures in this directory must be **real data**: exported from production, captured from a real ingest run, or from the specified external data sources. Do not add hand-crafted or mock data.
 
 - **real-normalized-home-loan-row.json** - One valid normalized home loan row (e.g. from CDR ingest or production export). Used by normalize-quality tests.
+- **real-savings-tier-bounds.json** - Product, date and balance fields captured on 2026-12-16 from [scheduled savings results](https://www.australianrates.com/api/savings-rates/latest-all?cache_bust=1&source_mode=scheduled&limit=5000). Includes the two Great Southern Business+ Saver bands, a shared key with different bounds at Bank of Melbourne and the ING and Suncorp open tiers.
 - **real-normalized-savings-row.json** - One valid normalized savings row. Used by normalize-savings tests.
 - **real-normalized-td-row.json** - One valid normalized term-deposit row. Used by normalize-savings tests.
 - **real-lender-rate-page-no-rates.html** - Real lender page HTML where the parser should find no rate rows (e.g. LVR/disclaimer content). Capture from lender seed_rate_urls.
