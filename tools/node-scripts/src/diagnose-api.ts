@@ -1,7 +1,7 @@
 /**
  * Multi-section API diagnostics and lightweight benchmark.
  *
- * Flags: --smoke: deploy-signoff health, filter, latest/latest-all and term deposit chart contracts.
+ * Flags: --smoke: deploy-signoff health, filter, latest/latest-all and deposit chart contracts.
  * Flags: --quick (or DOCTOR_QUICK=1): fewer bench reps, no warmup, subset of bench paths.
  *
  * Env: DOCTOR_TOLERATE_CF_ACTIONS_RUNNER_BLOCK + GITHUB_ACTIONS: if public /health is 403,
@@ -191,8 +191,8 @@ async function benchmark(pathname: string, n: number): Promise<{ avgMs: number; 
 type Observation = Record<string, unknown>;
 type CompactGroup = { meta?: Observation; points?: Observation[] };
 
-function tdCoverageFailure(latestRows: Observation[], groups: CompactGroup[]): string | null {
-  if (!latestRows.length) return 'TD latest-all has no observations to compare';
+function depositCoverageFailure(latestRows: Observation[], groups: CompactGroup[]): string | null {
+  if (!latestRows.length) return 'latest-all has no observations to compare';
   const expected = new Map<string, number>();
   const seen = new Set<string>();
   for (const row of latestRows) {
@@ -200,25 +200,25 @@ function tdCoverageFailure(latestRows: Observation[], groups: CompactGroup[]): s
     const date = row?.collection_date;
     const rate = row?.interest_rate;
     if (typeof series !== 'string' || !series.trim() || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)
-      || typeof rate !== 'number' || !Number.isFinite(rate)) return 'TD latest-all has an invalid observation';
+      || typeof rate !== 'number' || !Number.isFinite(rate)) return 'latest-all has an invalid observation';
     const key = JSON.stringify([series, date]);
-    if (expected.has(key)) return `TD latest-all repeats ${key}`;
+    if (expected.has(key)) return `latest-all repeats ${key}`;
     expected.set(key, rate);
   }
   for (const group of groups) {
-    if (!Array.isArray(group?.points)) return 'TD chart group is missing points';
+    if (!Array.isArray(group?.points)) return 'chart group is missing points';
     for (const point of group.points) {
       // Compact groups store fields common to every point in meta, including unchanged rates.
       const series = point?.series_key ?? group.meta?.series_key ?? point?.product_key ?? group.meta?.product_key;
       const key = JSON.stringify([series, point?.collection_date ?? group.meta?.collection_date]);
       if (!expected.has(key)) continue;
-      if (seen.has(key)) return `TD chart repeats ${key}`;
-      if ((point?.interest_rate ?? group.meta?.interest_rate) !== expected.get(key)) return `TD chart rate differs for ${key}`;
+      if (seen.has(key)) return `chart repeats ${key}`;
+      if ((point?.interest_rate ?? group.meta?.interest_rate) !== expected.get(key)) return `chart rate differs for ${key}`;
       seen.add(key);
     }
   }
   const missing = [...expected.keys()].filter(key => !seen.has(key));
-  return missing.length ? `TD chart is missing ${missing.length} latest observations including ${missing[0]}` : null;
+  return missing.length ? `chart is missing ${missing.length} latest observations including ${missing[0]}` : null;
 }
 
 async function runDatasetDiagnostics(dataset: { key: string; base: string }): Promise<any> {
@@ -237,7 +237,11 @@ async function runDatasetDiagnostics(dataset: { key: string; base: string }): Pr
   const health = await requestJson(`${base}/health`);
   const filters = await requestJson(`${base}/filters`);
   const latest = await requestJson(`${base}/latest?limit=5&source_mode=all`);
-  const latestAll = await requestJson(`${base}/latest-all?limit=50&source_mode=all`);
+  const checkDepositHistory = SMOKE && (dataset.key === 'savings' || dataset.key === 'term-deposits');
+  // Use the same origin, source and rate scope on both reads, including genuine zero rates.
+  const scope = 'mode=all&source_mode=all';
+  const latestQuery = checkDepositHistory ? `limit=5000&${scope}` : 'limit=50&source_mode=all';
+  const latestAll = await requestJson(`${base}/latest-all?${latestQuery}`);
 
   pushCheck('health', health);
   if (health.status !== 200) out.failures.push(`health status ${health.status}`);
@@ -262,15 +266,17 @@ async function runDatasetDiagnostics(dataset: { key: string; base: string }): Pr
   }
 
   if (SMOKE) {
-    if (dataset.key === 'term-deposits') {
-      // Exercise the chart, including the live path when the bundled snapshot is missing.
-      const chart = await requestJson(`${base}/analytics/series?compact=1&mode=all&representation=day&min_rate=0.01`, DIAG_ANALYTICS_TIMEOUT_MS);
-      pushCheck('TD chart history', chart);
+    if (checkDepositHistory) {
+      if (latestAllShape.rows.length !== latestAllShape.total) {
+        out.failures.push(`latest-all returned ${latestAllShape.rows.length} of ${latestAllShape.total} observations`);
+      }
+      const chart = await requestJson(`${base}/analytics/series?compact=1&${scope}&representation=day`, DIAG_ANALYTICS_TIMEOUT_MS);
+      pushCheck('chart history', chart);
       const groups = chart.json?.grouped_rows?.groups;
       if (chart.status !== 200 || chart.json?.ok !== true || !Array.isArray(groups) || !groups.length) {
-        out.failures.push(`TD chart history status ${chart.status} or missing groups`);
+        out.failures.push(`chart history status ${chart.status} or missing groups`);
       } else {
-        const failure = tdCoverageFailure(latestAllShape.rows, groups);
+        const failure = depositCoverageFailure(latestAllShape.rows, groups);
         if (failure) out.failures.push(failure);
       }
     }

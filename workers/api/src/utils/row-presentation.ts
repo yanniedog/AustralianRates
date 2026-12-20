@@ -97,9 +97,18 @@ function normalizeRawDepositTier(value: unknown): string {
   return normalizeAmountToken(raw)
 }
 
+/** CDR providers encode open-ended bands with billion-scale placeholder ceilings. */
+export function isUnboundedDepositMax(max: number | null): boolean {
+  return max != null && max >= 999_999_999
+}
+
 function formatDepositTierDisplay(rawTier: unknown, minValue: unknown, maxValue: unknown): string {
   const min = asNumber(minValue)
   const max = asNumber(maxValue)
+  if (isUnboundedDepositMax(max)) {
+    if (min != null) return `${formatCompactAmount(min)}+`
+    return 'All balances'
+  }
   if (min != null || max != null) {
     if (min != null && max != null) return `${formatCompactAmount(min)} to ${formatCompactAmount(max)}`
     if (min != null) return `${formatCompactAmount(min)}+`
@@ -362,6 +371,7 @@ function savingsDepositTierDisplay(row: RowRecord): string {
   // The providers disclose these tiers as open-ended. Keep the raw bounds and tier keys for queries.
   if (row.bank_name === 'Suncorp Bank' && min === 500_000 && max === 999_999_999_999) return '$500k+'
   if (row.bank_name === 'ING' && min === 2_000_000.01 && max === 999_999_999_999.99) return 'Over $2m'
+  if (isUnboundedDepositMax(max) && min != null) return `${formatCompactAmount(min)}+`
   return formatDepositTierDisplay(row.deposit_tier, min, max)
 }
 

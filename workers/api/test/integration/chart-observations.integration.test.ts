@@ -1,6 +1,7 @@
-import { env } from 'cloudflare:test'
+import { env, SELF } from 'cloudflare:test'
+import { resolveChartCacheScope } from '../../src/db/chart-cache'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { collectTdAnalyticsRowsResolved } from '../../src/routes/analytics-data'
+import { collectSavingsAnalyticsRowsResolved, collectTdAnalyticsRowsResolved } from '../../src/routes/analytics-data'
 import { clampAnalyticsFiltersToToday } from '../../src/routes/analytics-route-registration'
 import { withLatestObservations } from '../../src/db/analytics/chart-observations'
 import { queryAnalyticsRateChanges, queryTdAnalyticsRows } from '../../src/db/analytics/change-reads'
@@ -89,6 +90,47 @@ describe('retained production observations', () => {
     expect(rows).toHaveLength(manifest.row_counts.historical_term_deposit_rates)
     expect([...new Set(rows.map(row => row.collection_date))]).toEqual(manifest.selected_dates)
     expect(rows.some(row => row.interest_rate === 0)).toBe(true)
+  })
+
+  it('preserves the real Savings bands across pages and applies the selected identity to history', async () => {
+    const scope = {
+      startDate: manifest.start_date, endDate: manifest.end_date, includeRemoved: true, excludeCompareEdgeCases: false,
+    }
+    const { rows } = await collectSavingsAnalyticsRowsResolved(dbs, 'day', scope)
+    expect(rows).toHaveLength(manifest.row_counts.historical_savings_rates)
+    expect([...new Set(rows.map(row => row.collection_date))]).toEqual(manifest.selected_dates)
+    // Derive an observed tier from the second page and independently check all its dated prices.
+    const band = rows[2000]
+    const facts = await env.DB.prepare(`
+      SELECT collection_date, interest_rate, min_balance, max_balance FROM historical_savings_rates
+      WHERE bank_name = ? AND product_id = ? AND account_type = ? AND rate_type = ? AND deposit_tier = ?
+      ORDER BY collection_date`)
+      .bind(band.bank_name, band.product_id, band.account_type, band.rate_type, band.deposit_tier).all()
+    expect(facts.results.length).toBeGreaterThan(0)
+    for (const filter of [{ seriesKey: String(band.series_key) }, { productKey: String(band.product_key) }]) {
+      const result = await collectSavingsAnalyticsRowsResolved(dbs, 'day', { ...scope, ...filter })
+      expect(result.rows).toHaveLength(facts.results.length)
+      expect(result.rows).toMatchObject(facts.results)
+    }
+    const series = String(band.series_key)
+    for (const params of [
+      { series_key: series }, { product_key: String(band.product_key) },
+      { source_mode: 'manual' }, { source_mode: 'scheduled' }, { include_manual: 'false' },
+    ]) {
+      expect(resolveChartCacheScope('savings', params)).toBeNull()
+    }
+    const query = new URLSearchParams({
+      representation: 'day', start_date: scope.startDate, end_date: scope.endDate,
+      include_removed: 'true', exclude_compare_edge_cases: 'false', series_key: series,
+    })
+    const response = await SELF.fetch('https://www.australianrates.com/api/savings-rates/analytics/series?' + query)
+    expect(response.status).toBe(200)
+    const payload = await response.json<{ rows: Array<Record<string, unknown>> }>()
+    expect(payload.rows).toHaveLength(facts.results.length)
+    expect(payload.rows).toMatchObject(facts.results)
+    for (const row of payload.rows) {
+      expect(row.series_key).toBe(series)
+    }
   })
 
   it('counts only adjacent daily observations across all three historical datasets', async () => {

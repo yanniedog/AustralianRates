@@ -4,6 +4,7 @@
  */
 
 import type { EnvBindings } from '../types'
+import { parseSourceMode } from '../utils/source-mode'
 import { getMelbourneNowParts } from '../utils/time'
 import { parseOptionalPublicMinRate } from '../routes/public-query'
 import { queryHomeLoanCollectionDateRange } from './home-loans/paginated'
@@ -50,7 +51,7 @@ export type ChartCacheScope =
 const CACHE_TABLE = 'chart_request_cache'
 const LEGACY_CACHE_TABLE = 'chart_pivot_cache'
 /** Bump when chart row selection semantics change so legacy D1 payloads are ignored. */
-const CHART_PIVOT_PAYLOAD_VERSION = 2
+const CHART_PIVOT_PAYLOAD_VERSION = 3
 /**
  * D1 has practical limits on row/value sizes; large JSON payloads can fail with SQLITE_TOOBIG.
  * We store JSON directly when small, otherwise store gzip(base64(JSON)) with a prefix.
@@ -451,6 +452,10 @@ export function resolveChartCacheScope(
   section: ChartCacheSection,
   params: Record<string, string | undefined>,
 ): ChartCacheScope | null {
+  // Precomputed charts contain every eligible series and both capture sources.
+  if (params.series_key || params.product_key || parseSourceMode(params.source_mode, params.include_manual) !== 'all') {
+    return null
+  }
   const requestInput = buildDefaultRequestInput(section, params)
   if (isDefaultChartRequest(section, requestInput)) {
     return resolveRawDefaultChartScope(params)

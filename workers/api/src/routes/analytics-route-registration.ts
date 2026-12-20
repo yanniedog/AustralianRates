@@ -121,6 +121,9 @@ async function handleAnalyticsRequest<TFilters extends AnalyticsFilters>(
   const db = getReadDb(c)
   const dbs = { canonicalDb: db, analyticsDb: db }
   const baseFilters = options.buildFilters(merged)
+  if (options.section === 'savings' || options.section === 'term_deposits') {
+    Object.assign(baseFilters, { seriesKey: merged.series_key, productKey: merged.product_key })
+  }
   const params = toQueryParams(merged)
   const couldUsePublicCache =
     Boolean(defaultPublicSnapshotScopeForQuery(options.section, params)) ||

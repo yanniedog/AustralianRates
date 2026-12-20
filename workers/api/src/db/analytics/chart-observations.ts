@@ -4,6 +4,7 @@ import type { HomeLoanAnalyticsInput, SavingsAnalyticsInput, TdAnalyticsInput } 
 import { buildLatestWhere as homeLatest } from '../home-loans/latest'
 import { buildLatestWhere as savingsLatest } from '../savings/latest'
 import { buildLatestWhere as tdLatest } from '../term-deposits/latest'
+import { buildWhere as savingsHistory } from '../savings/shared'
 import { buildWhere as tdHistory } from '../term-deposits/shared'
 import { tdProductKeySql, tdSeriesKeySql } from '../term-deposits/identity'
 import { resolveChartSeriesFetchCap } from '../../utils/chart-series-caps'
@@ -28,12 +29,12 @@ const specs = {
   },
 } as const
 
-function addScope(q: Query, filters: Filters, alias: 'l' | 'h') {
+function addScope(q: Query, filters: Filters, series: string, product: string) {
   if (filters.seriesKey) {
-    q.clause += ' AND ' + alias + '.series_key = ?'
+    q.clause += ' AND (' + series + ') = ?'
     q.binds.push(filters.seriesKey)
   } else if (filters.productKey) {
-    q.clause += alias === 'h' ? ' AND (' + tdProductKeySql('h') + ') = ?' : ' AND l.product_key = ?'
+    q.clause += ' AND (' + product + ') = ?'
     q.binds.push(filters.productKey)
   }
 }
@@ -79,7 +80,7 @@ async function collect(db: D1Database, sql: string, query: Query, alias: 'l' | '
  * Charts discard those fields. Seek by date and rowid across equal timestamps. */
 export async function tdChartHistory(db: D1Database, filters: TdAnalyticsInput) {
   const where = { ...tdHistory({ ...filters, endDate: undefined }), endDate: filters.endDate }
-  addScope(where, filters, 'h')
+  addScope(where, filters, tdSeriesKeySql('h'), tdProductKeySql('h'))
   const sql = `
     SELECT h.rowid AS cursor_id, h.collection_date, h.bank_name, h.product_id, h.product_name,
       ${tdSeriesKeySql('h')} AS series_key, ${tdProductKeySql('h')} AS product_key, h.product_url,
@@ -92,12 +93,30 @@ export async function tdChartHistory(db: D1Database, filters: TdAnalyticsInput) 
   return collect(db, sql, where, 'h', resolveChartSeriesFetchCap(filters))
 }
 
+export async function savingsChartHistory(db: D1Database, filters: SavingsAnalyticsInput) {
+  const where = { ...savingsHistory({ ...filters, endDate: undefined }), endDate: filters.endDate }
+  // Use the same five legacy dimensions as /rates. Some early captures have no stored series key.
+  const product = "h.bank_name || '|' || h.product_id || '|' || h.account_type || '|' || h.rate_type || '|' || h.deposit_tier"
+  const series = `COALESCE(NULLIF(TRIM(h.series_key), ''), ${product})`
+  addScope(where, filters, series, product)
+  const sql = `
+    SELECT h.rowid AS cursor_id, h.collection_date, h.bank_name, h.product_id, h.product_name,
+      ${series} AS series_key, ${product} AS product_key, h.product_url, h.interest_rate,
+      h.account_type, h.rate_type, h.deposit_tier, h.min_balance, h.max_balance, h.conditions, h.monthly_fee,
+      COALESCE(pps.is_removed, 0) AS is_removed
+    FROM historical_savings_rates h
+    LEFT JOIN product_presence_status pps
+      ON pps.section = 'savings' AND pps.bank_name = h.bank_name AND pps.product_id = h.product_id
+    `
+  return collect(db, sql, where, 'h', resolveChartSeriesFetchCap(filters))
+}
+
 export async function withLatestObservations(
   db: D1Database, dataset: DatasetKind, filters: Filters, historical: Row[],
 ): Promise<Row[]> {
   const spec = specs[dataset]
   const where = { ...spec.where(filters), endDate: filters.endDate }
-  addScope(where, filters, 'l')
+  addScope(where, filters, 'l.series_key', 'l.product_key')
   if (filters.startDate) {
     where.clause += ' AND l.collection_date >= ?'
     where.binds.push(filters.startDate)
