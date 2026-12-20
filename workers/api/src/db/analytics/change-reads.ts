@@ -1,5 +1,6 @@
 import type { DatasetKind } from '../../../../../packages/shared/src/index.js'
 import { runSourceWhereClause, type SourceMode } from '../../utils/source-mode'
+import { getMelbourneNowParts } from '../../utils/time'
 import { presentHomeLoanRow, presentSavingsRow, presentTdRow } from '../../utils/row-presentation'
 import { hydrateCdrDetailJson } from '../cdr-detail-payloads'
 import {
@@ -44,8 +45,9 @@ type CommonInput = {
   excludeCompareEdgeCases?: boolean
 }
 
-function todayYmd(): string {
-  return new Date().toISOString().slice(0, 10)
+export function chartEndDate(end: string | undefined, now: Date, timeZone?: string): string {
+  const today = getMelbourneNowParts(now, timeZone).date
+  return end && end < today ? end : today
 }
 
 export type HomeLoanAnalyticsInput = CommonInput & {
@@ -72,6 +74,35 @@ export type TdAnalyticsInput = CommonInput & {
   balanceMin?: number
   balanceMax?: number
   interestPayment?: string
+}
+
+/** Closing an interval sets its end to the day before the next event even
+ * across a gap. Only the independently recorded last confirmation proves
+ * the prior rate was observed that day. */
+function confirmedInterestMove(dataset: DatasetKind, sourceMode: SourceMode = 'all'): string {
+  const config = getAnalyticsDatasetConfig(dataset)
+  return `
+    json_type(e.change_json, '$.interest_rate.from') IN ('integer', 'real')
+    AND json_type(e.change_json, '$.interest_rate.to') IN ('integer', 'real')
+    AND json_extract(e.change_json, '$.interest_rate.to') = e.interest_rate
+    AND json_extract(e.change_json, '$.interest_rate.from') != e.interest_rate
+    AND EXISTS (
+      SELECT 1 FROM ${config.intervalsTable} p
+      WHERE p.series_key = e.series_key AND p.product_key = e.product_key
+        AND p.state_hash = e.previous_state_hash AND p.is_removed = 0
+        AND p.effective_to_collection_date = date(e.collection_date, '-1 day')
+        AND p.last_confirmed_collection_date = p.effective_to_collection_date
+        AND p.interest_rate = json_extract(e.change_json, '$.interest_rate.from')
+        AND ${runSourceWhereClause('p.run_source', sourceMode)}
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM ${config.historicalTable} h
+      WHERE h.series_key = e.series_key
+        AND h.collection_date IN (e.collection_date, date(e.collection_date, '-1 day'))
+        AND (COALESCE(TRIM(h.quarantine_reason), '') != ''
+          OR h.interest_rate != CASE WHEN h.collection_date = e.collection_date THEN e.interest_rate
+            ELSE json_extract(e.change_json, '$.interest_rate.from') END)
+    )`
 }
 
 function addCommonEventWhere(
@@ -107,12 +138,15 @@ function addCommonEventWhere(
       AND TRIM(q.quarantine_reason) != ''
   )`)
   where.push(runSourceWhereClause(`${alias}.run_source`, input.sourceMode ?? 'all'))
+  // Preserve initial, status, and fee-only events in the raw event feed.
+  where.push(`(e.event_type != 'rate_change' OR json_type(e.change_json, '$.interest_rate') IS NULL
+    OR (${confirmedInterestMove(dataset, input.sourceMode)}))`)
   if (input.startDate) {
     where.push(`${alias}.collection_date >= ?`)
     binds.push(input.startDate)
   }
   where.push(`${alias}.collection_date <= ?`)
-  binds.push(input.endDate && input.endDate <= todayYmd() ? input.endDate : todayYmd())
+  binds.push(chartEndDate(input.endDate, new Date()))
 }
 
 async function queryAnalyticsRows<T extends Record<string, unknown>>(
@@ -126,7 +160,13 @@ async function queryAnalyticsRows<T extends Record<string, unknown>>(
   sortOrder: 'ASC' | 'DESC' = 'ASC',
 ): Promise<Array<Record<string, unknown>>> {
   const sql = `
-    SELECT *
+    SELECT e.*, e.parsed_at AS changed_at,
+      CASE WHEN e.event_type = 'rate_change' AND json_type(e.change_json, '$.interest_rate') IS NOT NULL
+        THEN date(e.collection_date, '-1 day') END AS previous_collection_date,
+      CASE WHEN e.event_type = 'rate_change' THEN json_extract(e.change_json, '$.interest_rate.from') END AS previous_rate,
+      CASE WHEN e.event_type = 'rate_change' THEN json_extract(e.change_json, '$.interest_rate.to') END AS new_rate,
+      CASE WHEN e.event_type = 'rate_change' THEN ROUND((json_extract(e.change_json, '$.interest_rate.to') -
+             json_extract(e.change_json, '$.interest_rate.from')) * 100, 3) END AS delta_bps
     FROM ${tableName} e
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY e.collection_date ${sortOrder}, e.parsed_at ${sortOrder}
@@ -246,17 +286,12 @@ export async function queryAnalyticsRateChanges(
       ? input.windowStartDate
       : null
   // Interest-rate moves only (exclude fee/comparison/balance-only rate_change events).
-  const interestSql = (alias: string) => `
-    json_extract(${alias}.change_json, '$.interest_rate.from') IS NOT NULL
-    AND json_extract(${alias}.change_json, '$.interest_rate.to') IS NOT NULL
-    AND CAST(json_extract(${alias}.change_json, '$.interest_rate.to') AS REAL)
-      != CAST(json_extract(${alias}.change_json, '$.interest_rate.from') AS REAL)
-  `
+  const interestSql = confirmedInterestMove(dataset)
   const countSql = windowStart
     ? `SELECT COUNT(*) AS total FROM ${config.eventsTable} e
-       WHERE e.event_type = 'rate_change' AND e.collection_date >= ? AND ${interestSql('e')}`
+       WHERE e.event_type = 'rate_change' AND e.collection_date >= ? AND ${interestSql}`
     : `SELECT COUNT(*) AS total FROM ${config.eventsTable} e
-       WHERE e.event_type = 'rate_change' AND ${interestSql('e')}`
+       WHERE e.event_type = 'rate_change' AND ${interestSql}`
   const countResult = windowStart
     ? await db.prepare(countSql).bind(windowStart).first<{ total: number }>()
     : await db.prepare(countSql).first<{ total: number }>()
@@ -270,12 +305,13 @@ export async function queryAnalyticsRateChanges(
             LAG(e.parsed_at) OVER (PARTITION BY e.series_key ORDER BY e.collection_date ASC, e.parsed_at ASC) AS previous_changed_at
           FROM ${config.eventsTable} e
           WHERE e.event_type = 'rate_change'
-            AND ${interestSql('e')}
+            AND ${interestSql}
         )
         SELECT
           ordered.parsed_at AS changed_at,
           ordered.previous_changed_at,
           ordered.collection_date,
+          date(ordered.collection_date, '-1 day') AS previous_observation_date,
           ordered.previous_collection_date,
           ordered.bank_name,
           ordered.product_name,

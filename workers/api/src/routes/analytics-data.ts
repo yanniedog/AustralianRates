@@ -1,8 +1,9 @@
 import type { DatasetKind } from '../../../../packages/shared/src/index.js'
 import { queryHomeLoanAnalyticsRows, querySavingsAnalyticsRows, queryTdAnalyticsRows, type HomeLoanAnalyticsInput, type SavingsAnalyticsInput, type TdAnalyticsInput } from '../db/analytics/change-reads'
+import { savingsChartHistory, tdChartHistory, withLatestObservations } from '../db/analytics/chart-observations'
 import { analyticsProjectionReady } from '../db/analytics/readiness'
 import { queryRatesPaginated, queryTimeseries } from '../db/queries'
-import { querySavingsRatesPaginated, querySavingsTimeseries } from '../db/savings-queries'
+import { querySavingsTimeseries } from '../db/savings-queries'
 import { queryTdTimeseries } from '../db/td-queries'
 import type { AnalyticsRepresentation } from './analytics-route-utils'
 import {
@@ -190,81 +191,6 @@ async function collectHomeLoanCanonicalRows(
   ]))
 }
 
-async function collectSavingsCanonicalRows(
-  dbs: DbPair,
-  filters: SavingsAnalyticsInput,
-): Promise<Array<Record<string, unknown>>> {
-  const maxRaw = resolveChartSeriesFetchCap(filters)
-  return collectPaginatedRatesCapped(
-    async (page, size) => {
-      const result = await querySavingsRatesPaginated(dbs.canonicalDb, {
-        page,
-        size,
-        sort: 'collection_date',
-        dir: 'desc',
-        startDate: filters.startDate,
-        endDate: filters.endDate,
-        bank: filters.bank,
-        banks: filters.banks,
-        accountType: filters.accountType,
-        rateType: filters.rateType,
-        depositTier: filters.depositTier,
-        balanceMin: filters.balanceMin,
-        balanceMax: filters.balanceMax,
-        minRate: filters.minRate,
-        maxRate: filters.maxRate,
-        includeRemoved: filters.includeRemoved,
-        excludeCompareEdgeCases: filters.excludeCompareEdgeCases,
-        mode: filters.mode,
-        sourceMode: filters.sourceMode,
-      })
-      return { rows: result.data as Array<Record<string, unknown>>, lastPage: result.last_page }
-    },
-    { pageSize: 1000, maxRows: maxRaw },
-  )
-    .then((rows) => rows.slice().reverse())
-    .then((rows) => dedupeAnalyticsRows(rows, [
-    'series_key',
-    'product_key',
-    'collection_date',
-    'account_type',
-    'rate_type',
-    'deposit_tier',
-    'interest_rate',
-    'min_balance',
-    'max_balance',
-    'conditions',
-    'monthly_fee',
-    'is_removed',
-  ]))
-}
-
-async function collectTdCanonicalRows(
-  dbs: DbPair,
-  filters: TdAnalyticsInput,
-): Promise<Array<Record<string, unknown>>> {
-  const maxRaw = resolveChartSeriesFetchCap(filters)
-  return collectByOffset(
-    (limit, offset) =>
-      queryTdTimeseries(dbs.canonicalDb, { ...filters, limit, offset, rowSort: 'desc' }),
-    5000,
-    maxRaw,
-  )
-    .then((rows) => rows.reverse())
-    .then((rows) => dedupeAnalyticsRows(rows, [
-    'series_key',
-    'product_key',
-    'collection_date',
-    'term_months',
-    'deposit_tier',
-    'interest_payment',
-    'interest_rate',
-    'min_deposit',
-    'max_deposit',
-    'is_removed',
-  ]))
-}
-
 export async function collectHomeLoanAnalyticsRowsResolved(
   dbs: DbPair,
   representation: AnalyticsRepresentation,
@@ -282,7 +208,8 @@ export async function collectHomeLoanAnalyticsRowsResolved(
         5000,
         resolveChartSeriesFetchCap(filters),
       ),
-    () => collectHomeLoanCanonicalRows(dbs, filters),
+    async () => withLatestObservations(dbs.canonicalDb, 'home_loans', filters,
+      await collectHomeLoanCanonicalRows(dbs, filters)),
   )
 }
 
@@ -311,7 +238,8 @@ export async function collectSavingsAnalyticsRowsResolved(
         5000,
         resolveChartSeriesFetchCap(filters),
       ),
-    () => collectSavingsCanonicalRows(dbs, filters),
+    async () => withLatestObservations(dbs.canonicalDb, 'savings', filters,
+      await savingsChartHistory(dbs.canonicalDb, filters)),
   )
 }
 
@@ -340,7 +268,8 @@ export async function collectTdAnalyticsRowsResolved(
         5000,
         resolveChartSeriesFetchCap(filters),
       ),
-    () => collectTdCanonicalRows(dbs, filters),
+    async () => withLatestObservations(dbs.canonicalDb, 'term_deposits', filters,
+      await tdChartHistory(dbs.canonicalDb, filters)),
   )
 }
 

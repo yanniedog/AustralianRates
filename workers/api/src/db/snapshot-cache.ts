@@ -35,7 +35,7 @@ import {
 
 const SNAPSHOT_CACHE_TABLE = 'snapshot_cache'
 /** Bump when snapshot payload shape changes so stale rows are ignored. v13 preserves full latest-all coverage for public charts. */
-const SNAPSHOT_PAYLOAD_VERSION = 13
+const SNAPSHOT_PAYLOAD_VERSION = 14
 
 /** Snapshot scope matches chart-cache scope so the same scope strings cover both caches. */
 export type SnapshotScope = ChartCacheScope

@@ -14,6 +14,7 @@ import { buildGroupedChartRows } from '../utils/chart-row-groups'
 import { log } from '../utils/logger'
 import { jsonError, withPublicCache } from '../utils/http'
 import { isPublicLiveD1FallbackDisabled } from '../utils/d1-budget'
+import { chartEndDate } from '../db/analytics/change-reads'
 import type { ChartWindow } from '../utils/chart-window'
 import type { PublicQueryParams } from '../utils/query-params'
 import { defaultPublicSnapshotScopeForQuery } from '../pipeline/public-package-scopes'
@@ -97,15 +98,12 @@ async function getPackagedCompactSeries(
   }
 }
 
-function todayYmd(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function clampAnalyticsFiltersToToday<TFilters extends AnalyticsFilters>(filters: TFilters): TFilters {
-  const today = todayYmd()
+export function clampAnalyticsFiltersToToday<TFilters extends AnalyticsFilters>(
+  filters: TFilters, now: Date, timeZone?: string,
+): TFilters {
   const startDate = typeof filters.startDate === 'string' ? filters.startDate.trim() : ''
   const rawEndDate = typeof filters.endDate === 'string' ? filters.endDate.trim() : ''
-  const endDate = !rawEndDate || rawEndDate > today ? today : rawEndDate
+  const endDate = chartEndDate(rawEndDate, now, timeZone)
   const nextStartDate = startDate && startDate <= endDate ? startDate : endDate
   return {
     ...filters,
@@ -123,6 +121,9 @@ async function handleAnalyticsRequest<TFilters extends AnalyticsFilters>(
   const db = getReadDb(c)
   const dbs = { canonicalDb: db, analyticsDb: db }
   const baseFilters = options.buildFilters(merged)
+  if (options.section === 'savings' || options.section === 'term_deposits') {
+    Object.assign(baseFilters, { seriesKey: merged.series_key, productKey: merged.product_key })
+  }
   const params = toQueryParams(merged)
   const couldUsePublicCache =
     Boolean(defaultPublicSnapshotScopeForQuery(options.section, params)) ||
@@ -168,6 +169,7 @@ async function handleAnalyticsRequest<TFilters extends AnalyticsFilters>(
                     window: baseFilters.chartWindow ?? null,
                   }))
               ) as TFilters,
+              new Date(), c.env.MELBOURNE_TIMEZONE || undefined,
             )
             return options.collectRowsResolved(dbs, requestedRepresentation, resolvedFilters)
           })
