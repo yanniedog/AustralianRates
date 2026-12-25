@@ -251,7 +251,7 @@
         setText('changes-stat-lenders', '-');
         setText('changes-stat-updown', '-');
         setText('changes-window-label', 'Unavailable');
-        renderRows([], 'Failed to load moves for the selected datasets.');
+        renderRows([], 'Changes unavailable');
     }
 
     function renderLoading() {
@@ -383,33 +383,28 @@
         element.textContent = message;
     }
 
-    function applyCapNotice(cap, capped) {
+    function capNoticeText(capped) {
         var detail = capped.map(function (item) {
-            return DATASETS[item.key].label + ': ' + item.returned + ' of ' + item.reported + ' API-reported rows'
-                + (item.windowVerified ? '' : ' (reported total may include a wider window)');
+            return DATASETS[item.key].label + ': ' + item.returned + '/' + item.reported + ' API rows'
+                + (item.windowVerified ? '' : ' (total window unverified)');
         });
-        setNotice(cap, detail.length
-            ? 'Row limit: ' + detail.join('; ') + '. Requested up to ' + ROW_LIMIT + ' rows per dataset. Counts reflect displayed moves.'
-            : '');
+        return detail.length
+            ? 'Row cap (' + ROW_LIMIT + '/dataset): ' + detail.join('; ') + '; shown moves only'
+            : '';
     }
 
-    function applyAvailabilityNotice(notice, unavailable, windowUnverified) {
+    function availabilityNoticeText(unavailable, windowUnverified) {
         var messages = [];
-        if (unavailable.length) {
-            messages.push('Unavailable datasets: ' + labels(unavailable) + '. Results for these datasets are unknown, not zero.');
-        }
-        if (windowUnverified.length) {
-            messages.push('Requested window not verified: ' + labels(windowUnverified)
-                + '. Showing in-window returned moves only; full coverage is unknown.');
-        }
-        setNotice(notice, messages.join(' '));
+        if (unavailable.length) messages.push('Unavailable: ' + labels(unavailable) + ' (unknown, not zero)');
+        if (windowUnverified.length) messages.push('Window unverified: ' + labels(windowUnverified) + ' (returned in-window moves only)');
+        return messages.join('; ');
     }
 
     function emptyMessage(unavailable, capped, windowUnverified) {
-        if (unavailable.length) return 'No moves returned from available datasets. Results are incomplete.';
-        if (windowUnverified.length) return 'No qualifying moves in the returned rows. Requested window is unverified; results are incomplete.';
-        if (capped.length) return 'No qualifying moves in the returned rows. Results are incomplete due to the row limit.';
-        return 'No moves in this window.';
+        if (unavailable.length) return 'No moves from available datasets (incomplete)';
+        if (windowUnverified.length) return 'No qualifying moves (window unverified)';
+        if (capped.length) return 'No qualifying moves (row cap)';
+        return 'No moves in this window';
     }
 
     function renderResults(settled, fallbackStart, windowDays, status, cap, notice) {
@@ -419,8 +414,8 @@
         var windowUnverified = aggregated.categories.filter(function (item) {
             return item.state !== 'unavailable' && !item.windowVerified;
         });
-        applyAvailabilityNotice(notice, unavailable, windowUnverified);
-        applyCapNotice(cap, capped);
+        setNotice(notice, availabilityNoticeText(unavailable, windowUnverified));
+        setNotice(cap, capNoticeText(capped));
         if (unavailable.length === settled.length) {
             if (status) status.textContent = 'ERR';
             renderLoadError();
@@ -456,7 +451,7 @@
             if (status) status.textContent = 'ERR';
             renderLoadError();
             setNotice(cap, '');
-            setNotice(notice, 'Unable to verify the selected datasets.');
+            setNotice(notice, 'Selected datasets unverified');
             logFailure('load', err);
         }
     }
