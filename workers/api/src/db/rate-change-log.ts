@@ -1,6 +1,6 @@
 import { getRateChangeDatasetConfig, type RateChangeDataset } from './rate-changes/config'
 import { queryRateChangeIntegrity, type RateChangeIntegrity } from './rate-changes/integrity'
-import { buildRateChangeCountSql, buildRateChangeDataSql, type RateChangeQueryInput } from './rate-changes/sql'
+import { buildRateChangePageSql, type RateChangeQueryInput } from './rate-changes/sql'
 import { rows } from './query-common'
 
 async function queryRateChangesByDataset<T>(
@@ -9,17 +9,19 @@ async function queryRateChangesByDataset<T>(
   input: RateChangeQueryInput,
 ): Promise<{ total: number; rows: T[] }> {
   const config = getRateChangeDatasetConfig(dataset)
-  const countQuery = buildRateChangeCountSql(config, input.windowStartDate)
-  const dataQuery = buildRateChangeDataSql(config, input)
-
-  const [countResult, dataResult] = await Promise.all([
-    db.prepare(countQuery.sql).bind(...countQuery.bindings).first<{ total: number }>(),
-    db.prepare(dataQuery.sql).bind(...dataQuery.bindings).all<T>(),
-  ])
-
+  const pageQuery = buildRateChangePageSql(config, input)
+  type CountedRow = T & { __change_total: number; __change_row_present: number | null }
+  const result = await db.prepare(pageQuery.sql).bind(...pageQuery.bindings).all<CountedRow>()
+  const records = rows(result)
+  if (!records.length) throw new Error('Rate change page missing exact total')
+  const total = Number(records[0].__change_total)
+  if (!Number.isSafeInteger(total) || total < 0) throw new Error('Rate change page has invalid total')
   return {
-    total: Number(countResult?.total ?? 0),
-    rows: rows(dataResult),
+    total,
+    rows: records.filter((row) => row.__change_row_present === 1).map((row) => {
+      const { __change_total, __change_row_present, ...data } = row
+      return data as T
+    }),
   }
 }
 
