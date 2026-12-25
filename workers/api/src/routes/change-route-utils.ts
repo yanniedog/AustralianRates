@@ -47,12 +47,20 @@ export function parseChangeWindowQuery(
   now = new Date(),
 ): ChangeWindowQuery {
   const explicit = String(q.window_start || '').trim()
+  const requestedDays = Number(q.window_days || 0)
+  const days = Math.floor(requestedDays)
+  const clamped = Number.isFinite(days) && days > 0
+    ? Math.min(365, Math.max(1, days)) : undefined
   if (isRealYmd(explicit)) {
+    // Preserve the explicit lower bound. Affirm duration only when both
+    // request fields agree with the same Melbourne-calendar window.
+    if (clamped !== undefined && requestedDays === clamped
+        && explicit === melbourneWindowStart(clamped, now)) {
+      return { windowStartDate: explicit, windowDays: clamped }
+    }
     return { windowStartDate: explicit }
   }
-  const days = Math.floor(Number(q.window_days || 0))
-  if (!Number.isFinite(days) || days <= 0) return {}
-  const clamped = Math.min(365, Math.max(1, days))
+  if (clamped === undefined) return {}
   return { windowStartDate: melbourneWindowStart(clamped, now), windowDays: clamped }
 }
 
