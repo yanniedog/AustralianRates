@@ -89,29 +89,45 @@
         return new URL('/api/home-loan-rates/rba/history', origin()).toString();
     }
 
+    class RequestFailure extends Error {
+        constructor(reason) {
+            super(reason);
+            this.reason = reason;
+        }
+    }
+
+    async function requestJson(url, controller) {
+        var response;
+        try {
+            response = await fetch(url, { cache: 'default', credentials: 'omit', signal: controller.signal });
+        } catch (_err) {
+            throw new RequestFailure('network');
+        }
+        if (!response.ok) throw new RequestFailure('http');
+        try {
+            return await response.json();
+        } catch (_err) {
+            throw new RequestFailure('invalid-response');
+        }
+    }
+
     async function fetchJson(url, timeoutMs) {
-        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        var timer = null;
-        var request = (async function () {
-            var res = await fetch(url, {
-                cache: 'default',
-                credentials: 'omit',
-                signal: controller ? controller.signal : undefined,
-            });
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            return await res.json();
-        })();
+        // Never start a request in a browser where the entire read cannot be cancelled.
+        if (typeof AbortController !== 'function' || typeof fetch !== 'function') {
+            throw new RequestFailure('unsupported-cancellation');
+        }
+        var controller = new AbortController();
+        var timer;
         var deadline = new Promise(function (_resolve, reject) {
             timer = setTimeout(function () {
-                if (controller) controller.abort();
-                reject(new Error('Request timed out'));
+                reject(new RequestFailure('timeout'));
+                controller.abort();
             }, timeoutMs);
         });
         try {
-            // Bound the headers and response-body read, even without AbortController.
-            return await Promise.race([request, deadline]);
+            return await Promise.race([requestJson(url, controller), deadline]);
         } finally {
-            if (timer) clearTimeout(timer);
+            clearTimeout(timer);
         }
     }
 
@@ -177,12 +193,11 @@
         if (el) el.textContent = text;
     }
 
-    function renderSummary(stats, windowStart, windowDays, rbaText, incomplete) {
+    function renderSummary(stats, windowStart, windowDays, incomplete) {
         var shown = incomplete ? ' shown' : '';
         setText('changes-stat-total', String(stats.total) + shown);
         setText('changes-stat-lenders', String(stats.lenders) + shown);
         setText('changes-stat-updown', stats.up + ' / ' + stats.down + shown);
-        setText('changes-stat-rba', rbaText || '-');
         setText(
             'changes-window-label',
             ymd(windowStart) + ' → ' + addDaysYmd(windowStart, windowDays - 1) + ' · ' + String(windowDays) + 'd · observed Δ'
@@ -285,24 +300,37 @@
         if (!payload || payload.ok !== true || !Array.isArray(payload.rows)
             || !Number.isSafeInteger(payload.count) || payload.count !== payload.rows.length
             || !Number.isSafeInteger(payload.total) || payload.total < payload.rows.length) {
-            throw new Error('Invalid changes response');
+            throw new RequestFailure('invalid-response');
         }
         return payload;
+    }
+
+    function logFailure(key, error) {
+        var reasons = ['timeout', 'http', 'network', 'invalid-response', 'unsupported-cancellation'];
+        var reason = error instanceof RequestFailure && reasons.indexOf(error.reason) !== -1
+            ? error.reason : 'unexpected';
+        if (typeof console !== 'undefined' && console.warn) {
+            console.warn('ar-changes unavailable', key, reason);
+        }
+        return reason;
     }
 
     function fetchDataset(key, windowDays, windowStart) {
         return fetchJson(changesUrl(DATASETS[key].path, windowDays, windowStart), DATASET_TIMEOUT_MS).then(function (payload) {
             return { key: key, ok: true, payload: validateDataset(payload) };
-        }).catch(function () {
-            return { key: key, ok: false, payload: null };
+        }).catch(function (err) {
+            return { key: key, ok: false, payload: null, reason: logFailure(key, err) };
         });
     }
 
-    function fetchRbaIndependent() {
-        return fetchJson(rbaUrl(), RBA_TIMEOUT_MS).then(function (payload) {
-            return { key: 'rba', ok: true, payload: payload };
-        }).catch(function () {
-            return { key: 'rba', ok: false, payload: { rows: [] } };
+    function renderRbaIndependent(generation) {
+        fetchJson(rbaUrl(), RBA_TIMEOUT_MS).then(function (payload) {
+            if (generation !== loadGeneration) return;
+            var rba = latestRba(payload && payload.rows);
+            setText('changes-stat-rba', rba ? (rba.rate.toFixed(2) + '% · ' + rba.date) : '-');
+        }).catch(function (err) {
+            logFailure('rba', err);
+            if (generation === loadGeneration) setText('changes-stat-rba', '-');
         });
     }
 
@@ -326,7 +354,7 @@
                 key: item.key,
                 state: payload.total > payload.rows.length ? 'capped' : 'available',
                 // Both response metadata fields must affirm the exact request.
-                // Legacy responses and explicit-start-only responses remain unverified.
+                // Legacy or mismatched explicit-start responses remain unverified.
                 windowVerified: payload.window_start === fallbackStart
                     && payload.window_days === windowDays && !inconsistentDates,
                 returned: payload.rows.length,
@@ -384,6 +412,26 @@
         return 'No moves in this window.';
     }
 
+    function renderResults(settled, fallbackStart, windowDays, status, cap, notice) {
+        var aggregated = aggregateResults(settled, fallbackStart, windowDays);
+        var unavailable = aggregated.categories.filter(function (item) { return item.state === 'unavailable'; });
+        var capped = aggregated.categories.filter(function (item) { return item.state === 'capped'; });
+        var windowUnverified = aggregated.categories.filter(function (item) {
+            return item.state !== 'unavailable' && !item.windowVerified;
+        });
+        applyAvailabilityNotice(notice, unavailable, windowUnverified);
+        applyCapNotice(cap, capped);
+        if (unavailable.length === settled.length) {
+            if (status) status.textContent = 'ERR';
+            renderLoadError();
+            return;
+        }
+        var incomplete = unavailable.length > 0 || capped.length > 0 || windowUnverified.length > 0;
+        renderSummary(summarize(aggregated.rows), aggregated.windowStart, windowDays, incomplete);
+        renderRows(aggregated.rows, emptyMessage(unavailable, capped, windowUnverified));
+        if (status) status.textContent = incomplete ? 'PARTIAL' : 'OK';
+    }
+
     async function load() {
         var generation = ++loadGeneration;
         var status = document.getElementById('changes-status');
@@ -393,49 +441,23 @@
         setNotice(cap, '');
         setNotice(notice, '');
         renderLoading();
+        renderRbaIndependent(generation);
         var windowDays = readWindowDays();
-        var datasetKey = readDataset();
-        var keys = selectedDatasets(datasetKey);
+        var keys = selectedDatasets(readDataset());
         var fallbackStart = localWindowStart(windowDays);
         try {
             var settled = await Promise.all(keys.map(function (key) {
                 return fetchDataset(key, windowDays, fallbackStart);
             }));
             if (generation !== loadGeneration) return;
-            var aggregated = aggregateResults(settled, fallbackStart, windowDays);
-            var unavailable = aggregated.categories.filter(function (item) { return item.state === 'unavailable'; });
-            var capped = aggregated.categories.filter(function (item) { return item.state === 'capped'; });
-            var windowUnverified = aggregated.categories.filter(function (item) {
-                return item.state !== 'unavailable' && !item.windowVerified;
-            });
-            applyAvailabilityNotice(notice, unavailable, windowUnverified);
-            applyCapNotice(cap, capped);
-            if (unavailable.length === keys.length) {
-                if (status) status.textContent = 'ERR';
-                renderLoadError();
-                setText('changes-stat-rba', '-');
-                return;
-            }
-            var incomplete = unavailable.length > 0 || capped.length > 0 || windowUnverified.length > 0;
-            var stats = summarize(aggregated.rows);
-            renderSummary(stats, aggregated.windowStart, windowDays, '…', incomplete);
-            renderRows(aggregated.rows, emptyMessage(unavailable, capped, windowUnverified));
-            if (status) status.textContent = incomplete ? 'PARTIAL' : 'OK';
-            fetchRbaIndependent().then(function (rbaItem) {
-                if (generation !== loadGeneration) return;
-                var rba = latestRba(rbaItem && rbaItem.payload && rbaItem.payload.rows);
-                setText('changes-stat-rba', rba ? (rba.rate.toFixed(2) + '% · ' + rba.date) : '—');
-            });
+            renderResults(settled, fallbackStart, windowDays, status, cap, notice);
         } catch (err) {
             if (generation !== loadGeneration) return;
             if (status) status.textContent = 'ERR';
             renderLoadError();
-            setText('changes-stat-rba', '-');
             setNotice(cap, '');
             setNotice(notice, 'Unable to verify the selected datasets.');
-            if (typeof console !== 'undefined' && console.error) {
-                console.error('ar-changes load failed', err);
-            }
+            logFailure('load', err);
         }
     }
 
