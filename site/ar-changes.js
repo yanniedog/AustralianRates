@@ -8,6 +8,7 @@
     };
 
     var ROW_LIMIT = 1000;
+    var DATASET_TIMEOUT_MS = 12000;
     var RBA_TIMEOUT_MS = 4000;
     var loadGeneration = 0;
 
@@ -91,17 +92,24 @@
     async function fetchJson(url, timeoutMs) {
         var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         var timer = null;
-        if (controller && Number.isFinite(timeoutMs) && timeoutMs > 0) {
-            timer = setTimeout(function () { controller.abort(); }, timeoutMs);
-        }
-        try {
+        var request = (async function () {
             var res = await fetch(url, {
                 cache: 'default',
                 credentials: 'omit',
                 signal: controller ? controller.signal : undefined,
             });
             if (!res.ok) throw new Error('HTTP ' + res.status);
-            return res.json();
+            return await res.json();
+        })();
+        var deadline = new Promise(function (_resolve, reject) {
+            timer = setTimeout(function () {
+                if (controller) controller.abort();
+                reject(new Error('Request timed out'));
+            }, timeoutMs);
+        });
+        try {
+            // Bound the headers and response-body read, even without AbortController.
+            return await Promise.race([request, deadline]);
         } finally {
             if (timer) clearTimeout(timer);
         }
@@ -116,14 +124,20 @@
         return prev !== next;
     }
 
-    function normalizeRows(payload, datasetKey, fallbackStart) {
+    function isRequestedObservation(row, windowStart, windowEnd) {
+        var observed = row && row.collection_date;
+        if (typeof observed !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(observed)) return false;
+        var date = new Date(observed + 'T00:00:00.000Z');
+        if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== observed) return false;
+        return observed >= windowStart && observed <= windowEnd;
+    }
+
+    function normalizeRows(payload, datasetKey, windowStart, windowEnd) {
         var rows = Array.isArray(payload && payload.rows) ? payload.rows : [];
-        var apiWindow = payload && payload.window_start ? ymd(payload.window_start) : null;
-        var start = apiWindow && apiWindow !== '—' ? apiWindow : fallbackStart;
+        // Preserve genuine movements whose observation dates can be assigned to
+        // the requested window; undated/out-of-window rows cannot be claimed here.
         return rows.filter(function (row) {
-            if (!hasInterestMove(row)) return false;
-            var observed = ymd(row.collection_date);
-            return !start || observed === '—' || observed >= start;
+            return hasInterestMove(row) && isRequestedObservation(row, windowStart, windowEnd);
         }).map(function (row) {
             return {
                 dataset: datasetKey,
@@ -163,15 +177,15 @@
         if (el) el.textContent = text;
     }
 
-    function renderSummary(stats, windowStart, windowDays, rbaText, partial) {
-        var totalLabel = partial ? String(stats.total) + '+' : String(stats.total);
-        setText('changes-stat-total', totalLabel);
-        setText('changes-stat-lenders', String(stats.lenders) + (partial ? '+' : ''));
-        setText('changes-stat-updown', stats.up + ' / ' + stats.down + (partial ? ' · partial' : ''));
-        setText('changes-stat-rba', rbaText || '—');
+    function renderSummary(stats, windowStart, windowDays, rbaText, incomplete) {
+        var shown = incomplete ? ' shown' : '';
+        setText('changes-stat-total', String(stats.total) + shown);
+        setText('changes-stat-lenders', String(stats.lenders) + shown);
+        setText('changes-stat-updown', stats.up + ' / ' + stats.down + shown);
+        setText('changes-stat-rba', rbaText || '-');
         setText(
             'changes-window-label',
-            ymd(windowStart) + ' → ' + melbourneYmd(new Date()) + ' · ' + String(windowDays) + 'd · observed Δ'
+            ymd(windowStart) + ' → ' + addDaysYmd(windowStart, windowDays - 1) + ' · ' + String(windowDays) + 'd · observed Δ'
         );
     }
 
@@ -186,7 +200,7 @@
         tr.appendChild(td);
     }
 
-    function renderRows(rows) {
+    function renderRows(rows, emptyMessage) {
         var tbody = document.getElementById('changes-tbody');
         if (!tbody) return;
         clearTbody(tbody);
@@ -195,7 +209,7 @@
             var td = document.createElement('td');
             td.colSpan = 6;
             td.className = 'changes-empty';
-            td.textContent = 'No moves in this window.';
+            td.textContent = emptyMessage;
             empty.appendChild(td);
             tbody.appendChild(empty);
             return;
@@ -218,20 +232,20 @@
     }
 
     function renderLoadError() {
-        setText('changes-stat-total', '—');
-        setText('changes-stat-lenders', '—');
-        setText('changes-stat-updown', '—');
+        setText('changes-stat-total', '-');
+        setText('changes-stat-lenders', '-');
+        setText('changes-stat-updown', '-');
         setText('changes-window-label', 'Unavailable');
-        var tbody = document.getElementById('changes-tbody');
-        if (!tbody) return;
-        clearTbody(tbody);
-        var tr = document.createElement('tr');
-        var td = document.createElement('td');
-        td.colSpan = 6;
-        td.className = 'changes-empty';
-        td.textContent = 'Failed to load moves.';
-        tr.appendChild(td);
-        tbody.appendChild(tr);
+        renderRows([], 'Failed to load moves for the selected datasets.');
+    }
+
+    function renderLoading() {
+        setText('changes-stat-total', '…');
+        setText('changes-stat-lenders', '…');
+        setText('changes-stat-updown', '…');
+        setText('changes-stat-rba', '…');
+        setText('changes-window-label', 'Loading selected datasets…');
+        renderRows([], 'Loading moves…');
     }
 
     function latestRba(rows) {
@@ -264,11 +278,23 @@
         return select ? String(select.value || 'home_loans') : 'home_loans';
     }
 
+    function validateDataset(payload) {
+        // The deployed legacy response may omit window_start. Preserve real
+        // returned rows, but record window verification separately. A malformed
+        // result envelope is unavailable, never a successful category with zero.
+        if (!payload || payload.ok !== true || !Array.isArray(payload.rows)
+            || !Number.isSafeInteger(payload.count) || payload.count !== payload.rows.length
+            || !Number.isSafeInteger(payload.total) || payload.total < payload.rows.length) {
+            throw new Error('Invalid changes response');
+        }
+        return payload;
+    }
+
     function fetchDataset(key, windowDays, windowStart) {
-        return fetchJson(changesUrl(DATASETS[key].path, windowDays, windowStart)).then(function (payload) {
-            return { key: key, ok: true, payload: payload };
+        return fetchJson(changesUrl(DATASETS[key].path, windowDays, windowStart), DATASET_TIMEOUT_MS).then(function (payload) {
+            return { key: key, ok: true, payload: validateDataset(payload) };
         }).catch(function () {
-            return { key: key, ok: false, payload: { rows: [], total: 0 } };
+            return { key: key, ok: false, payload: null };
         });
     }
 
@@ -280,20 +306,32 @@
         });
     }
 
-    function aggregateResults(results, fallbackStart) {
+    function aggregateResults(results, fallbackStart, windowDays) {
+        var windowEnd = addDaysYmd(fallbackStart, windowDays - 1);
         var rows = [];
-        var windowStart = fallbackStart;
-        var capped = false;
-        var totalReported = 0;
-        var anyOk = false;
+        var categories = [];
         results.forEach(function (item) {
-            if (!item || item.key === 'rba') return;
-            if (item.ok) anyOk = true;
-            var payload = item.payload || {};
-            if (payload.window_start) windowStart = ymd(payload.window_start);
-            totalReported += Number(payload.total) || 0;
-            var part = normalizeRows(payload, item.key, fallbackStart);
-            if ((Number(payload.total) || 0) > part.length) capped = true;
+            if (!item.ok) {
+                categories.push({ key: item.key, state: 'unavailable' });
+                return;
+            }
+            var payload = item.payload;
+            var part = normalizeRows(payload, item.key, fallbackStart, windowEnd);
+            var inconsistentDates = payload.rows.some(function (row) {
+                return hasInterestMove(row) && !isRequestedObservation(row, fallbackStart, windowEnd);
+            });
+            // Compare the API total to raw returned rows, not the interest-only
+            // display filter. Filtered rows alone do not establish a row cap.
+            categories.push({
+                key: item.key,
+                state: payload.total > payload.rows.length ? 'capped' : 'available',
+                // Both response metadata fields must affirm the exact request.
+                // Legacy responses and explicit-start-only responses remain unverified.
+                windowVerified: payload.window_start === fallbackStart
+                    && payload.window_days === windowDays && !inconsistentDates,
+                returned: payload.rows.length,
+                reported: payload.total,
+            });
             rows = rows.concat(part);
         });
         rows.sort(function (a, b) {
@@ -304,25 +342,57 @@
             }
             return da < db ? 1 : -1;
         });
-        return { rows: rows, windowStart: windowStart, capped: capped, totalReported: totalReported, anyOk: anyOk };
+        return { rows: rows, windowStart: fallbackStart, categories: categories };
     }
 
-    function applyCapNotice(cap, capped, totalReported, statsTotal) {
-        if (!cap) return;
-        if (capped) {
-            cap.hidden = false;
-            cap.textContent = 'Partial · table ' + statsTotal + ' of ' + totalReported + ' reported (cap ' + ROW_LIMIT + '/dataset).';
-        } else {
-            cap.hidden = true;
-            cap.textContent = '';
+    function labels(categories) {
+        return categories.map(function (item) { return DATASETS[item.key].label; }).join(', ');
+    }
+
+    function setNotice(element, message) {
+        if (!element) return;
+        element.hidden = !message;
+        element.textContent = message;
+    }
+
+    function applyCapNotice(cap, capped) {
+        var detail = capped.map(function (item) {
+            return DATASETS[item.key].label + ': ' + item.returned + ' of ' + item.reported + ' API-reported rows'
+                + (item.windowVerified ? '' : ' (reported total may include a wider window)');
+        });
+        setNotice(cap, detail.length
+            ? 'Row limit: ' + detail.join('; ') + '. Requested up to ' + ROW_LIMIT + ' rows per dataset. Counts reflect displayed moves.'
+            : '');
+    }
+
+    function applyAvailabilityNotice(notice, unavailable, windowUnverified) {
+        var messages = [];
+        if (unavailable.length) {
+            messages.push('Unavailable datasets: ' + labels(unavailable) + '. Results for these datasets are unknown, not zero.');
         }
+        if (windowUnverified.length) {
+            messages.push('Requested window not verified: ' + labels(windowUnverified)
+                + '. Showing in-window returned moves only; full coverage is unknown.');
+        }
+        setNotice(notice, messages.join(' '));
+    }
+
+    function emptyMessage(unavailable, capped, windowUnverified) {
+        if (unavailable.length) return 'No moves returned from available datasets. Results are incomplete.';
+        if (windowUnverified.length) return 'No qualifying moves in the returned rows. Requested window is unverified; results are incomplete.';
+        if (capped.length) return 'No qualifying moves in the returned rows. Results are incomplete due to the row limit.';
+        return 'No moves in this window.';
     }
 
     async function load() {
         var generation = ++loadGeneration;
         var status = document.getElementById('changes-status');
         var cap = document.getElementById('changes-cap');
+        var notice = document.getElementById('changes-unavailable');
         if (status) status.textContent = 'WAIT';
+        setNotice(cap, '');
+        setNotice(notice, '');
+        renderLoading();
         var windowDays = readWindowDays();
         var datasetKey = readDataset();
         var keys = selectedDatasets(datasetKey);
@@ -332,16 +402,25 @@
                 return fetchDataset(key, windowDays, fallbackStart);
             }));
             if (generation !== loadGeneration) return;
-            var aggregated = aggregateResults(settled, fallbackStart);
-            if (!aggregated.anyOk) throw new Error('all datasets failed');
-            var stats = summarize(aggregated.rows);
-            if (aggregated.capped && aggregated.totalReported > stats.total) {
-                stats.total = aggregated.totalReported;
+            var aggregated = aggregateResults(settled, fallbackStart, windowDays);
+            var unavailable = aggregated.categories.filter(function (item) { return item.state === 'unavailable'; });
+            var capped = aggregated.categories.filter(function (item) { return item.state === 'capped'; });
+            var windowUnverified = aggregated.categories.filter(function (item) {
+                return item.state !== 'unavailable' && !item.windowVerified;
+            });
+            applyAvailabilityNotice(notice, unavailable, windowUnverified);
+            applyCapNotice(cap, capped);
+            if (unavailable.length === keys.length) {
+                if (status) status.textContent = 'ERR';
+                renderLoadError();
+                setText('changes-stat-rba', '-');
+                return;
             }
-            renderSummary(stats, aggregated.windowStart, windowDays, '…', aggregated.capped);
-            renderRows(aggregated.rows);
-            applyCapNotice(cap, aggregated.capped, aggregated.totalReported, aggregated.rows.length);
-            if (status) status.textContent = 'OK';
+            var incomplete = unavailable.length > 0 || capped.length > 0 || windowUnverified.length > 0;
+            var stats = summarize(aggregated.rows);
+            renderSummary(stats, aggregated.windowStart, windowDays, '…', incomplete);
+            renderRows(aggregated.rows, emptyMessage(unavailable, capped, windowUnverified));
+            if (status) status.textContent = incomplete ? 'PARTIAL' : 'OK';
             fetchRbaIndependent().then(function (rbaItem) {
                 if (generation !== loadGeneration) return;
                 var rba = latestRba(rbaItem && rbaItem.payload && rbaItem.payload.rows);
@@ -351,6 +430,9 @@
             if (generation !== loadGeneration) return;
             if (status) status.textContent = 'ERR';
             renderLoadError();
+            setText('changes-stat-rba', '-');
+            setNotice(cap, '');
+            setNotice(notice, 'Unable to verify the selected datasets.');
             if (typeof console !== 'undefined' && console.error) {
                 console.error('ar-changes load failed', err);
             }
