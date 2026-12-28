@@ -75,14 +75,14 @@ child.on('close', (code, signal) => {
 function buildWorkerVersion() {
   const override = String(process.env.WORKER_VERSION_OVERRIDE || '').trim()
   if (override) return override
-  const shortCommit = getGitShortCommit()
+  const commit = getGitCommit()
   const timestamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
-  return shortCommit ? `${shortCommit}-${timestamp}` : `deploy-${timestamp}`
+  return commit ? `${commit}-${timestamp}` : `deploy-${timestamp}`
 }
 
-function getGitShortCommit() {
+function getGitCommit() {
   try {
-    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+    return execFileSync('git', ['rev-parse', '--verify', 'HEAD'], {
       cwd: path.resolve(__dirname, '..'),
       encoding: 'utf8',
     }).trim()

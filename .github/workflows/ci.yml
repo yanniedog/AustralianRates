@@ -290,6 +290,9 @@ jobs:
       - name: Verify production tool resolver tests
         run: npm run test:verify-prod
 
+      - name: Verify release identity and deployment drift checks
+        run: node --test scripts/test/verify-live-release.test.mjs
+
   api_integration:
     needs: changes
     if: |

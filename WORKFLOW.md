@@ -70,6 +70,12 @@ Reply in-thread on GitHub for every substantive thread: `implemented in <sha>` /
 
 Wait for Cloudflare Pages and/or Workers to finish. Push ≠ deployed.
 
+For a joint Pages and API release, build both from the same reviewed, clean
+main commit. The API deploy command now stamps its full Git commit and UTC
+deployment time. A build without Git metadata needs the same verified
+`WORKER_VERSION_OVERRIDE` format (`<40 lowercase hex digits>-YYYYMMDDTHHMMSSZ`).
+Do not relabel a different or unknown build to match Pages.
+
 ### 9. Production verify
 
 ```sh
@@ -77,6 +83,15 @@ npm run verify:prod -- --scope=auto --depth=smoke
 ```
 
 From repo root. Report exit code. Use `--scope=full --depth=full` for shared/tooling/verification changes. Fix → redeploy → re-run until exit 0.
+
+For joint releases run **Verify production release** on main with the full
+approved commit as `expected_commit`. This manual, read-only job checks the
+dispatch revision, Pages build and API version, runs the full command above,
+then compares both public identities again. Save the run URL with the
+deployment records. The metadata check can also run independently with
+`node scripts/verify-live-release.mjs <commit> [prior-identity]`.
+Treat challenges and unavailable endpoints as incomplete verification.
+Keep the independent browser check.
 
 ---
 
