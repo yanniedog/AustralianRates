@@ -30,8 +30,14 @@ describe('term deposit rate-change identity', () => {
     expect(query.cte).toContain('FROM change_events c')
     expect(query.cte).toContain('LAG(c.collection_date) OVER')
     expect(query.cte).toContain('LAG(c.changed_at) OVER')
-    expect(query.cte).not.toContain('LAG(i.collection_date) OVER')
     expect(query.cte).not.toContain('LAG(i.parsed_at) OVER')
+  })
+
+  it('requires a consecutive observation separately from the previous change event', () => {
+    const query = buildRateChangeCte(getRateChangeDatasetConfig('term_deposits'))
+    expect(query.cte).toContain('LAG(i.collection_date) OVER observations AS prior_snapshot_date')
+    expect(query.cte).toContain("date(o.prior_snapshot_date, '+1 day') = o.collection_date")
+    expect(query.cte).toContain('o.prior_snapshot_date AS previous_observation_date')
   })
 
   it('applies date windows after change-event derivation so prior change dates stay available', () => {
