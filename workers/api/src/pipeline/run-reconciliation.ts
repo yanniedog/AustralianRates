@@ -5,6 +5,7 @@ import { tryMarkLenderDatasetFinalized } from '../db/lender-dataset-runs'
 import { isLenderDatasetReadyForFinalization } from '../utils/lender-dataset-invariants'
 import { getMelbourneNowParts, nowIso } from '../utils/time'
 import { log } from '../utils/logger'
+import { finalizeWithoutPresence } from './finalize-without-presence'
 
 export { deriveTerminalRunStatus } from '../db/run-terminal-state'
 
@@ -60,7 +61,7 @@ export type ReadyFinalizationReconciliation = {
   dry_run: boolean
   pass_count?: number
   passes?: Array<ReadyFinalizationReconciliation & { pass: number }>
-  stopped_reason?: 'dry_run' | 'exhausted' | 'max_passes'
+  stopped_reason?: 'dry_run' | 'exhausted' | 'no_ready_rows' | 'max_passes'
   stalled?: boolean
 }
 
@@ -135,6 +136,7 @@ export function isPastEndOfStartDay(
 
 type LenderDatasetReadinessRow = {
   run_id: string
+  updated_at: string
   lender_code: string
   dataset_kind: 'home_loans' | 'savings' | 'term_deposits'
   bank_name: string
@@ -177,7 +179,7 @@ async function forceFinalizeAllUnfinalizedForRun(
   let finalized = 0
   const rows = await db
     .prepare(
-      `SELECT run_id, lender_code, dataset_kind, bank_name, collection_date,
+      `SELECT run_id, lender_code, dataset_kind, bank_name, collection_date, updated_at,
               expected_detail_count, index_fetch_succeeded, accepted_row_count, written_row_count,
               detail_fetch_event_count, lineage_error_count, completed_detail_count, failed_detail_count
        FROM lender_dataset_runs
@@ -185,6 +187,12 @@ async function forceFinalizeAllUnfinalizedForRun(
     )
     .bind(runId)
     .all<LenderDatasetReadinessRow>()
+  if (options?.skipPresenceFinalization) {
+    return finalizeWithoutPresence(
+      db,
+      (rows.results ?? []).filter((row) => isLenderDatasetReadyForFinalization(snapshotForReadiness(row)).ready),
+    )
+  }
 
   for (const row of rows.results ?? []) {
     const readiness = isLenderDatasetReadyForFinalization(snapshotForReadiness(row))
@@ -197,7 +205,7 @@ async function forceFinalizeAllUnfinalizedForRun(
       continue
     }
     const expected = Number(row.expected_detail_count ?? 0)
-    if (expected > 0 && !options?.skipPresenceFinalization) {
+    if (expected > 0) {
       try {
         await finalizePresenceForRun(db, {
           runId: row.run_id,
@@ -274,6 +282,7 @@ export async function reconcileReadyFinalizations(
   let finalizedRows = 0
   let skippedRows = 0
   let readyCandidateRows = 0
+  const withoutPresence: LenderDatasetFinalizeCandidate[] = []
 
   const rows = await db
     .prepare(
@@ -320,10 +329,14 @@ export async function reconcileReadyFinalizations(
       finalizedRows += 1
       continue
     }
+    if (options?.skipPresenceFinalization) {
+      withoutPresence.push(row)
+      continue
+    }
 
     try {
       const expected = Number(row.expected_detail_count || 0)
-      if (expected > 0 && !options?.skipPresenceFinalization) {
+      if (expected > 0) {
         await runWithTransientRetry(async () =>
           finalizePresenceForRun(db, {
             runId: row.run_id,
@@ -356,6 +369,12 @@ export async function reconcileReadyFinalizations(
     }
   }
 
+  if (withoutPresence.length) {
+    const marked = await finalizeWithoutPresence(db, withoutPresence)
+    finalizedRows += marked.finalized
+    skippedRows += withoutPresence.length - marked.finalized
+    errors.push(...marked.errors)
+  }
   return {
     cutoff_iso: cutoff,
     idle_minutes: idleMinutes,
@@ -585,26 +604,32 @@ export async function forceCloseStaleUnfinalizedLenderDatasets(
 
   const rows = await db
     .prepare(
-      `SELECT run_id, lender_code, dataset_kind, bank_name, collection_date,
+      `SELECT run_id, lender_code, dataset_kind, bank_name, collection_date, updated_at,
               expected_detail_count, index_fetch_succeeded, accepted_row_count, written_row_count,
               detail_fetch_event_count, lineage_error_count, completed_detail_count, failed_detail_count
        FROM lender_dataset_runs
        WHERE finalized_at IS NULL
          AND updated_at < ?1
-       ORDER BY updated_at ASC
+       ORDER BY updated_at, run_id, lender_code, dataset_kind
        LIMIT ?2`,
     )
     .bind(cutoff, maxRows)
     .all<LenderDatasetReadinessRow>()
+  const selected = rows.results ?? []
+  const summary = { cutoff_iso: cutoff, stale_minutes: staleMinutes, scanned_rows: selected.length, dry_run: dryRun }
+  if (options?.skipPresenceFinalization) {
+    const marked = dryRun ? { finalized: selected.length, errors: [] } : await finalizeWithoutPresence(db, selected)
+    return { ...summary, force_closed_rows: marked.finalized, errors: marked.errors }
+  }
 
-  for (const row of rows.results ?? []) {
+  for (const row of selected) {
     const readiness = isLenderDatasetReadyForFinalization(snapshotForReadiness(row))
     const expected = Number(row.expected_detail_count ?? 0)
     if (dryRun) {
       forceClosedRows += 1
       continue
     }
-    if (readiness.ready && expected > 0 && !options?.skipPresenceFinalization) {
+    if (readiness.ready && expected > 0) {
       try {
         await finalizePresenceForRun(db, {
           runId: row.run_id,
@@ -655,7 +680,7 @@ export async function forceCloseStaleUnfinalizedLenderDatasets(
 
   // Safety net: if rows were scanned but none were marked in per-row flow, run one
   // cutoff-based bulk close so stale rows cannot stay unfinalized indefinitely.
-  if (!dryRun && (rows.results ?? []).length > 0 && forceClosedRows === 0) {
+  if (!dryRun && selected.length > 0 && forceClosedRows === 0) {
     try {
       const now = nowIso()
       const bulk = await db
@@ -683,14 +708,7 @@ export async function forceCloseStaleUnfinalizedLenderDatasets(
     }
   }
 
-  return {
-    cutoff_iso: cutoff,
-    stale_minutes: staleMinutes,
-    scanned_rows: (rows.results ?? []).length,
-    force_closed_rows: forceClosedRows,
-    errors,
-    dry_run: dryRun,
-  }
+  return { ...summary, force_closed_rows: forceClosedRows, errors }
 }
 
 export async function runLifecycleReconciliation(
@@ -732,7 +750,7 @@ export async function runLifecycleReconciliation(
       ...result,
       pass,
     })
-    if (dryRun || result.scanned_rows === 0) {
+    if (dryRun || result.ready_candidate_rows === 0) {
       break
     }
   }
@@ -755,7 +773,9 @@ export async function runLifecycleReconciliation(
       ? 'dry_run'
       : readyPasses[readyPasses.length - 1]?.scanned_rows === 0
         ? 'exhausted'
-        : 'max_passes',
+        : readyPasses[readyPasses.length - 1]?.ready_candidate_rows === 0
+          ? 'no_ready_rows'
+          : 'max_passes',
     stalled: !dryRun && totalReadyCandidates > 0 && totalFinalized === 0,
   }
 
