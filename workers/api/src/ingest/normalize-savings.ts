@@ -198,32 +198,99 @@ export function parseTermMonths(duration: string): number | null {
   return null
 }
 
-export function normalizeInterestPayment(
-  input:
-    | string
-    | {
-        text?: string | null
-        applicationType?: string | null
-        applicationFrequency?: string | null
-        termMonths?: number | null
-      },
-): InterestPayment {
-  const text = typeof input === 'string'
-    ? input
-    : `${asText(input.text)} ${asText(input.applicationType)} ${asText(input.applicationFrequency)}`
-  const t = lower(text)
-  const termMonths = typeof input === 'string' ? null : input.termMonths ?? null
-  const applicationType = typeof input === 'string' ? '' : lower(input.applicationType)
-  const frequencyMonths = typeof input === 'string' ? null : parseTermMonths(asText(input.applicationFrequency))
+const PAYMENT_INTERVALS: Partial<Record<InterestPayment, string>> = {
+  monthly: 'P1M', quarterly: 'P3M', semi_annually: 'P6M', annually: 'P12M',
+  fortnightly: 'P14D', four_weekly: 'P28D',
+}
+const APPLICATION_PAYMENTS = new Map(Object.entries(PAYMENT_INTERVALS).map(([payment, interval]) => [
+  interval, payment as InterestPayment,
+]))
 
-  if (applicationType.includes('maturity')) return 'at_maturity'
-  if (frequencyMonths != null && termMonths != null && frequencyMonths >= termMonths) return 'at_maturity'
-  if (t.includes('quarterly') || t.includes('quarter')) return 'quarterly'
-  if (t.includes('annual') || t.includes('yearly')) return 'annually'
-  if (frequencyMonths != null && frequencyMonths >= 12) return 'annually'
-  if (t.includes('monthly') || (frequencyMonths != null && (frequencyMonths === 1 || frequencyMonths === 6))) return 'monthly'
-  if (t.includes('at maturity')) return 'at_maturity'
-  return 'at_maturity'
+function exactInterval(value: unknown): string | null {
+  const match = asText(value).toUpperCase().match(/^P(\d+)([YMWD])$/)
+  if (!match) return null
+  const [, raw, unit] = match
+  const amount = Number(raw) * (unit === 'Y' ? 12 : unit === 'W' ? 7 : 1)
+  if (!Number.isSafeInteger(amount) || amount <= 0) return null
+  return 'P' + amount + (unit === 'Y' || unit === 'M' ? 'M' : 'D')
+}
+
+// The stored term_months rounds day and week terms. Use the original duration
+// to test payment equivalence, allowing for calendar variation across units.
+function reachesMaturity(interval: string | null, term: string | null): boolean | null {
+  if (!interval || !term) return null
+  const amount = (duration: string) => Number(duration.slice(1, -1))
+  if (interval.at(-1) === term.at(-1)) return amount(interval) >= amount(term)
+  const days = (duration: string, yearDays: number, monthDays: number) => {
+    const n = amount(duration)
+    return duration.endsWith('M') ? Math.floor(n / 12) * yearDays + (n % 12) * monthDays : n
+  }
+  if (days(interval, 365, 28) >= days(term, 366, 31)) return true
+  if (days(interval, 366, 31) < days(term, 365, 28)) return false
+  return null
+}
+
+const PAYMENT_NAME = '(?:at maturity|on maturity|half[- ]?yearly|semi[- ]?annual(?:ly)?|(?:six|6)[- ]monthly|' +
+  'quarterly|(?:12|twelve)[- ]monthly|annually|yearly|monthly|fortnightly|four[- ]weekly)'
+const BARE_PAYMENT = new RegExp(`^(?:interest )?(${PAYMENT_NAME})[.]?$`)
+const PAYMENT_CLAUSE = new RegExp(
+  `\\b(?:interest payments?(?: are)?|pays? (?:your )?interest|paid|payable)\\s*[:-]?\\s*(${PAYMENT_NAME})\\b`,
+)
+const PAYMENT_CHOICE = new RegExp(`\\b${PAYMENT_NAME} or ${PAYMENT_NAME}\\b`)
+
+function declaredPayment(text: string): InterestPayment | null {
+  // Restrict prose to payment clauses. A calculation interval or an annual
+  // percentage in the conditions does not establish an application interval.
+  if (/\binterest option\b.*\b(?:reduction|discount|loading|premium)\b/.test(text)) return 'unknown'
+  if (PAYMENT_CHOICE.test(text)) return 'unknown'
+  const match = text.match(PAYMENT_CLAUSE) ?? text.match(BARE_PAYMENT)
+  if (!match) return null
+  const value = match[1]
+  if (value.endsWith('maturity')) return 'at_maturity'
+  if (value === 'monthly' && /\bevery 28 days\b/.test(text)) return 'four_weekly'
+  if (/^(?:half|semi|six|6)/.test(value)) return 'semi_annually'
+  if (/^(?:12|twelve|annually|yearly)/.test(value)) return 'annually'
+  if (value.startsWith('four')) return 'four_weekly'
+  return value as 'quarterly' | 'monthly' | 'fortnightly'
+}
+
+export function normalizeInterestPayment(
+  input: string | {
+    text?: string | null
+    applicationType?: string | null
+    applicationFrequency?: string | null
+    termDuration?: string | null
+    termMonths?: number | null
+  },
+): InterestPayment {
+  const data = typeof input === 'string' ? { text: input } : input
+  const type = lower(data.applicationType)
+  if (type && type !== 'periodic' && type !== 'maturity') return 'unknown'
+  const frequency = exactInterval(data.applicationFrequency)
+  if (asText(data.applicationFrequency) && !frequency) return 'unknown'
+  const declared = declaredPayment(lower(data.text).replace(/\s+/g, ' '))
+  if (declared === 'unknown') return 'unknown'
+  const term = exactInterval(data.termDuration ?? (data.termMonths ? `P${data.termMonths}M` : null))
+  const structured = frequency ? APPLICATION_PAYMENTS.get(frequency) : null
+  const lumpSum = reachesMaturity(frequency, term)
+
+  if (type === 'maturity') {
+    if (lumpSum === false) return 'conflicting'
+    if (declared && declared !== 'at_maturity') {
+      const equivalent = reachesMaturity(PAYMENT_INTERVALS[declared] ?? null, term)
+      if (equivalent === false) return 'conflicting'
+      if (!equivalent) return 'unknown'
+    }
+    return 'at_maturity'
+  }
+  if (declared === 'at_maturity' && frequency) {
+    if (lumpSum === null) return 'unknown'
+    return lumpSum ? 'at_maturity' : 'conflicting'
+  }
+  if (declared && frequency && declared !== structured) return 'conflicting'
+  if (declared) return declared
+  if (lumpSum) return 'at_maturity'
+  return structured ?? 'unknown'
 }
 
 export function parseSavingsInterestRate(value: unknown): number | null {

@@ -1,0 +1,364 @@
+{
+  "collectionDate": "2026-12-16",
+  "cases": {
+    "Australian Mutual Bank LTD": {
+      "sourceSha256": "5df3a7cc62cdadf4a4b103e305c8bf60163f93ac5adc4ad6467a0c3c5994b537",
+      "originalRateIndices": [
+        1
+      ],
+      "sourceUrl": "https://ob.tmbl.com.au/ambank/cds-au/v1/banking/products/6dab3292-1e84-11f1-b392-325096b39f47",
+      "data": {
+        "productId": "6dab3292-1e84-11f1-b392-325096b39f47",
+        "productCategory": "TERM_DEPOSITS",
+        "name": "Term Deposit",
+        "depositRates": [
+          {
+            "depositRateType": "FIXED",
+            "rate": "0.052",
+            "calculationFrequency": "P1D",
+            "applicationType": "PERIODIC",
+            "applicationFrequency": "P119D",
+            "tiers": [
+              {
+                "name": "Term Deposit_Tier_1",
+                "unitOfMeasure": "DOLLAR",
+                "minimumValue": "1000.00",
+                "maximumValue": "4999.99",
+                "rateApplicationMethod": "WHOLE_BALANCE"
+              },
+              {
+                "name": "Term Deposit_Tier_1",
+                "unitOfMeasure": "DAY",
+                "minimumValue": "90",
+                "maximumValue": "119",
+                "rateApplicationMethod": "WHOLE_BALANCE"
+              }
+            ],
+            "additionalValue": "P119D"
+          }
+        ]
+      }
+    },
+    "BOQ Specialist": {
+      "sourceSha256": "d93c9473af8e5c3c25327b9e288064d65006fe858dd56e060abef1350427c220",
+      "originalRateIndices": [
+        6
+      ],
+      "productId": "78906e88-5c03-ee11-8f6e-00224814d330",
+      "sourceUrl": "https://api.cds.boqspecialist.com.au/cds-au/v1/banking/products/78906e88-5c03-ee11-8f6e-00224814d330",
+      "disclosure": {
+        "applicationType": "MATURITY",
+        "calculationFrequency": "P1D",
+        "additionalValue": "P60D",
+        "additionalInfo": "Interest paid annually"
+      }
+    },
+    "Judo Bank": {
+      "sourceSha256": "b830bd6e3ebd37d9ae1b1b79c8bed00b3271ae4e0dc13403ff40f4534bef502f",
+      "originalRateIndices": [
+        11
+      ],
+      "productId": "19c28155-27cb-4daf-88f4-067e28d37bus",
+      "sourceUrl": "https://public.open.judo.bank/cds-au/v1/banking/products/19c28155-27cb-4daf-88f4-067e28d37bus",
+      "disclosure": {
+        "applicationType": "MATURITY",
+        "applicationFrequency": null,
+        "calculationFrequency": "P1D",
+        "additionalValue": "P1M",
+        "additionalInfo": "Interest paid at maturity"
+      }
+    },
+    "Bank First": {
+      "sourceSha256": "30c688b929bb812ccfbc6d4a3ca163fd419d3ca2457177c3e110d5459b451d29",
+      "originalRateIndices": [
+        1
+      ],
+      "productId": "49274575-da48-4c8e-a719-6a8e3bdb8249",
+      "sourceUrl": "https://public.cdr.bankfirst.com.au/cds-au/v1/banking/products/49274575-da48-4c8e-a719-6a8e3bdb8249",
+      "disclosure": {
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P14D",
+        "calculationFrequency": "P1D",
+        "additionalValue": "P365D",
+        "additionalInfo": "Interest Paid - Fortnightly or monthly as nominated and balance on maturity"
+      }
+    },
+    "Horizon Bank": {
+      "sourceSha256": "98a6e28b5bf353fe694230869646619e5403f36c8ed7705fde703d4b0c71a9f1",
+      "originalRateIndices": [
+        8
+      ],
+      "productId": "I50_I500001",
+      "sourceUrl": "https://onlinebanking.horizonbank.com.au/openbanking/cds-au/v1/banking/products/I50_I500001",
+      "disclosure": {
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P365D",
+        "calculationFrequency": "P1D",
+        "additionalValue": "P24M"
+      }
+    },
+    "Beyond Bank Australia": {
+      "sourceSha256": "d19012ecc375394ed4a5e4e5ff290214430b488a0d56ed862ed97b5013d7d382",
+      "originalRateIndices": [
+        1
+      ],
+      "productId": "21",
+      "sourceUrl": "https://public.cdr.api.beyondbank.com.au/cds-au/v1/banking/products/21",
+      "disclosure": {
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "calculationFrequency": "P1D",
+        "additionalValue": "P12M",
+        "additionalInfo": "Interest paid on maturity into a Beyond Bank Savings Account of your choice."
+      }
+    },
+    "CommBank": {
+      "sourceSha256": "9b1123f70439af0d92ffa0dc512c2a1ed04ee99437fa30b3d07faf91f8aaf5c5",
+      "originalRateIndices": [
+        43
+      ],
+      "productId": "5669534e63ea45d0b9c0b58ead071748",
+      "sourceUrl": "https://api.commbank.com.au/public/cds-au/v1/banking/products/5669534e63ea45d0b9c0b58ead071748",
+      "disclosure": {
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P4W",
+        "calculationFrequency": "P1D",
+        "additionalValue": "P6M",
+        "additionalInfo": "The term of this term deposit is between 6 months to less than 7 months"
+      }
+    },
+    "BCU Bank": {
+      "sourceSha256": "783a1c262674ead8e6ec3b25891c2db148704bae28a0fe9b4b8a1256f24450c7",
+      "originalRateIndices": [
+        1
+      ],
+      "productId": "115",
+      "sourceUrl": "https://public.cdr-api.bcu.com.au/cds-au/v1/banking/products/115",
+      "disclosure": {
+        "applicationType": "MATURITY",
+        "applicationFrequency": "P1M",
+        "calculationFrequency": "P1D",
+        "additionalValue": "P10M",
+        "additionalInfo": "Interest paid monthly"
+      }
+    },
+    "Defence Bank": {
+      "sourceSha256": "b40995e00bd6e9debee0db20ebb4c7e5b2066b855bbbc2bc204b952b655649ad",
+      "originalRateIndices": [
+        1
+      ],
+      "productId": "228",
+      "sourceUrl": "https://product.defencebank.com.au/cds-au/v1/banking/products/228",
+      "disclosure": {
+        "applicationType": "MATURITY",
+        "applicationFrequency": "P1Y",
+        "calculationFrequency": "P1D",
+        "additionalValue": "P24M",
+        "additionalInfo": "Where terms exceed 12 months, interest is capitalised annually. Interest payable in respect of the last 12 months or part thereof is added to the balance at maturity."
+      }
+    },
+    "P&N Bank": {
+      "sourceSha256": "f32d0c51d328eda97d6313ea289f06768fc78a77df871ae23fc1a868aa399965",
+      "originalRateIndices": [
+        1
+      ],
+      "productId": "17",
+      "sourceUrl": "https://public.cdr-api.pnbank.com.au/cds-au/v1/banking/products/17",
+      "disclosure": {
+        "applicationType": "MATURITY",
+        "applicationFrequency": "P3M",
+        "calculationFrequency": "P1D",
+        "additionalValue": "P35M",
+        "additionalInfo": "Choice of term 12 - 35 months with interest paid quarterly"
+      }
+    },
+    "Bank of Sydney": {
+      "sourceSha256": "1e509d7f5e866ff2f7c1ee166502a285a07012ecd8bc8ba2598644138ac36ba5",
+      "originalRateIndices": [
+        4
+      ],
+      "productId": "term_deposit",
+      "sourceUrl": "https://openbank.api.banksyd.com.au/cds-au/v1/banking/products/term_deposit",
+      "disclosure": {
+        "applicationType": "MATURITY",
+        "applicationFrequency": "P12M",
+        "calculationFrequency": "P1D",
+        "additionalValue": "P12M"
+      }
+    },
+    "Bank of China": {
+      "sourceSha256": "70518c709e6fa18863cc43eef90ecdb6876e00dc27f445e0fa5db4a5134a821b",
+      "originalRateIndices": [
+        1
+      ],
+      "productId": "55080509",
+      "sourceUrl": "https://api-gateway.bankofchina.com.au/cds-au/v1/banking/products/55080509",
+      "disclosure": {
+        "applicationType": "MATURITY",
+        "calculationFrequency": "P1D",
+        "additionalValue": "Special Term Deposit AUD 12M"
+      }
+    },
+    "BNK Bank (Goldfields Money_BCHL)": {
+      "sourceSha256": "fbd1a6ea00615953526bd67b463c6a1e4f8f93faaaf4fb561f12c9db0b979ab2",
+      "originalRateIndices": [
+        4
+      ],
+      "productId": "Bus_TD_01",
+      "sourceUrl": "https://public.cdr.bnk.com.au/cds-au/v1/banking/products/Bus_TD_01",
+      "disclosure": {
+        "applicationType": "MATURITY",
+        "applicationFrequency": "P3M",
+        "calculationFrequency": null,
+        "additionalValue": "P3M",
+        "additionalInfo": "The rate applied to a 3 month Term Deposit\n"
+      }
+    },
+    "Traditional Credit Union": {
+      "sourceSha256": "9d2135fc2e1f7dbc4d813d21ee70e93c01f2eb1dafe883c89bfdbce35f058e09",
+      "originalRateIndices": [
+        1
+      ],
+      "productId": "TCU0030",
+      "disclosure": {
+        "additionalInfo": "Early withdrawal of a Term Deposit may incur an interest rate penalty. Daily market interest rate."
+      }
+    },
+    "IMB Bank": {
+      "sourceSha256": "a81b77d7130bd025b6489837f3176a8d01d59714f080137f972bc64f3f84e9a3",
+      "originalRateIndices": [
+        23,
+        29
+      ],
+      "sourceUrl": "https://openbank.openbanking.imb.com.au/cds-au/v1/banking/products/TD-1-1",
+      "data": {
+        "productId": "TD-1-1",
+        "productCategory": "TERM_DEPOSITS",
+        "name": "Term Deposit",
+        "depositRates": [
+          {
+            "applicationType": "PERIODIC",
+            "depositRateType": "FIXED",
+            "rate": "0.022",
+            "calculationFrequency": "P1D",
+            "applicationFrequency": "P1M",
+            "tiers": [
+              {
+                "name": "12 to less than 24 months",
+                "unitOfMeasure": "MONTH",
+                "minimumValue": "12",
+                "maximumValue": "23"
+              },
+              {
+                "name": "$5,000.00 and over",
+                "unitOfMeasure": "DOLLAR",
+                "minimumValue": "5000",
+                "rateApplicationMethod": "WHOLE_BALANCE"
+              }
+            ],
+            "additionalValue": "P12M",
+            "additionalInfo": "12 to less than 24 months - Interest paid Monthly (every 28 days)",
+            "additionalInfoUri": "https://www.imb.com.au/help-centre/rates-and-fees"
+          },
+          {
+            "applicationType": "PERIODIC",
+            "depositRateType": "FIXED",
+            "rate": "0.0527",
+            "calculationFrequency": "P1D",
+            "applicationFrequency": "P1M",
+            "tiers": [
+              {
+                "name": "12 month",
+                "unitOfMeasure": "MONTH",
+                "minimumValue": "12",
+                "maximumValue": "12"
+              },
+              {
+                "name": "$5,000.00 and over",
+                "unitOfMeasure": "DOLLAR",
+                "minimumValue": "5000",
+                "rateApplicationMethod": "WHOLE_BALANCE"
+              }
+            ],
+            "additionalValue": "P12M",
+            "additionalInfo": "12 month Special - Interest paid Monthly (every 28 days)",
+            "additionalInfoUri": "https://www.imb.com.au/help-centre/rates-and-fees"
+          }
+        ]
+      }
+    },
+    "The Capricornian": {
+      "sourceSha256": "1c417471bc4d43311e89afeac62b405cc10000b37b6bcf7124008e8730d8f1ad",
+      "originalRateIndices": [
+        1,
+        7
+      ],
+      "sourceUrl": "https://public.cdr.onlinebanking.capricornian.com.au/cds-au/v1/banking/products/4ecba156-6b32-420b-8946-3f32b7a0504f",
+      "data": {
+        "productId": "4ecba156-6b32-420b-8946-3f32b7a0504f",
+        "productCategory": "TERM_DEPOSITS",
+        "name": "Term Deposit",
+        "depositRates": [
+          {
+            "depositRateType": "FIXED",
+            "rate": "0.049",
+            "additionalInfo": "Monthly interest option will incur a 0.20% reduction of interest paid at maturity rates",
+            "additionalInfoUri": "https://www.capricornian.com.au/banking/term-deposits/",
+            "additionalValue": "P24M",
+            "applicationFrequency": null,
+            "calculationFrequency": "P1D",
+            "tiers": [
+              {
+                "name": "24 Month Term Deposit (Monthly)",
+                "unitOfMeasure": "MONTH",
+                "minimumValue": "24",
+                "maximumValue": "24",
+                "rateApplicationMethod": "WHOLE_BALANCE",
+                "applicabilityConditions": []
+              },
+              {
+                "name": "24 Month Term Deposit (Monthly)",
+                "unitOfMeasure": "DOLLAR",
+                "minimumValue": "5000.00",
+                "maximumValue": "250000.00",
+                "rateApplicationMethod": "WHOLE_BALANCE",
+                "applicabilityConditions": []
+              }
+            ],
+            "applicationType": "MATURITY",
+            "applicabilityConditions": []
+          },
+          {
+            "depositRateType": "FIXED",
+            "rate": "0.051",
+            "additionalInfo": "Monthly interest option will incur a 0.20% reduction of interest paid at maturity rates.",
+            "additionalInfoUri": "https://www.capricornian.com.au/banking/term-deposits/",
+            "additionalValue": "P24M",
+            "applicationFrequency": null,
+            "calculationFrequency": "P1D",
+            "tiers": [
+              {
+                "name": "24 Month Term Deposit",
+                "unitOfMeasure": "MONTH",
+                "minimumValue": "24",
+                "maximumValue": "24",
+                "rateApplicationMethod": "WHOLE_BALANCE",
+                "applicabilityConditions": []
+              },
+              {
+                "name": "24 Month Term Deposit",
+                "unitOfMeasure": "DOLLAR",
+                "minimumValue": "5000.00",
+                "maximumValue": "250000.00",
+                "rateApplicationMethod": "WHOLE_BALANCE",
+                "applicabilityConditions": []
+              }
+            ],
+            "applicationType": "MATURITY",
+            "applicabilityConditions": []
+          }
+        ]
+      }
+    }
+  }
+}

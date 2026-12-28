@@ -4,6 +4,8 @@ import type { NormalizedSavingsRow, NormalizedTdRow } from '../../src/ingest/nor
 import { upsertSavingsRateRows } from '../../src/db/savings-rates'
 import { upsertTdRateRows } from '../../src/db/td-rates'
 import savingsFixtureRaw from '../fixtures/real-normalized-savings-row.json?raw'
+import { parseTermDepositRatesFromDetail } from '../../src/ingest/cdr-savings'
+import nabPaymentsRaw from '../fixtures/real-nab-td-payments-20261216.json?raw'
 import tdFixtureRaw from '../fixtures/real-normalized-td-row.json?raw'
 
 function savingsFixture(): NormalizedSavingsRow {
@@ -104,6 +106,30 @@ describe('batched savings and td writers', () => {
     expect(Number(intervals?.n || 0)).toBe(2)
     expect(Number(events?.n || 0)).toBe(2)
     expect(Number(changeFeed?.n || 0)).toBeGreaterThan(0)
+  })
+
+  it('keeps real NAB semi-annual and annual offers in separate historical and latest series', async () => {
+    await resetWriteTables()
+    const { data, collectionDate } = JSON.parse(nabPaymentsRaw)
+    const endpoint = 'https://openbank.api.nab.com.au/cds-au/v1/banking/products'
+    const rows = parseTermDepositRatesFromDetail({
+      lender: { code: 'nab', name: 'NAB', canonical_bank_name: 'National Australia Bank',
+        register_brand_name: 'NAB', seed_rate_urls: [], products_endpoint: endpoint },
+      detail: data,
+      collectionDate,
+      sourceUrl: endpoint + '/' + data.productId,
+    })
+    const written = await upsertTdRateRows(env.DB, rows)
+    expect(written.written).toBe(5)
+    for (const table of ['historical_term_deposit_rates', 'latest_td_series']) {
+      const { results } = await env.DB.prepare(
+        `SELECT interest_payment, interest_rate FROM ${table} WHERE product_id = ? AND collection_date = ?`,
+      ).bind(data.productId, collectionDate).all<{ interest_payment: string; interest_rate: number }>()
+      expect(results).toHaveLength(5)
+      const prices = new Map(results.map(r => [r.interest_payment, r.interest_rate]))
+      expect(prices.get('annually')).toBe(5.3)
+      expect(prices.get('semi_annually')).toBe(5.25)
+    }
   })
 
   it('preserves term-deposit side effects when writing multiple rows in one batch', async () => {

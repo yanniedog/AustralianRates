@@ -1,0 +1,173 @@
+{
+  "sourceSha256": "f04124173c76e2e285b89589fe988e2d64f86e685725e6b715bb57eff5f665e3",
+  "collectionDate": "2026-12-16",
+  "originalRateIndices": [
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "data": {
+    "productId": "76a6fbec-0d25-4a57-b1e0-b30338a5d2f3",
+    "productCategory": "TERM_DEPOSITS",
+    "name": "NAB Term Deposit",
+    "depositRates": [
+      {
+        "depositRateType": "FIXED",
+        "rate": "0.053",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P12M",
+        "tiers": [
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "5000.00",
+            "maximumValue": "1999999.00",
+            "rateApplicationMethod": "WHOLE_BALANCE",
+            "applicabilityConditions": [
+              {
+                "rateApplicabilityType": "OTHER",
+                "additionalInfo": "12 months, interest paid at maturity"
+              }
+            ]
+          }
+        ],
+        "applicabilityConditions": [
+          {
+            "rateApplicabilityType": "OTHER",
+            "additionalInfo": "Customer Relationship"
+          }
+        ],
+        "additionalValue": "P12M",
+        "additionalInfo": "12 months, interest paid at maturity",
+        "additionalInfoUri": "https://www.nab.com.au/personal/interest-rates-fees-and-charges/indicator-rates-selected-term-deposit-products"
+      },
+      {
+        "depositRateType": "FIXED",
+        "rate": "0.053",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P12M",
+        "tiers": [
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "5000.00",
+            "maximumValue": "1999999.00",
+            "rateApplicationMethod": "WHOLE_BALANCE",
+            "applicabilityConditions": [
+              {
+                "rateApplicabilityType": "OTHER",
+                "additionalInfo": "12 months, interest paid annually"
+              }
+            ]
+          }
+        ],
+        "applicabilityConditions": [
+          {
+            "rateApplicabilityType": "OTHER",
+            "additionalInfo": "Customer Relationship"
+          }
+        ],
+        "additionalValue": "P12M",
+        "additionalInfo": "12 months, interest paid annually",
+        "additionalInfoUri": "https://www.nab.com.au/personal/interest-rates-fees-and-charges/indicator-rates-selected-term-deposit-products"
+      },
+      {
+        "depositRateType": "FIXED",
+        "rate": "0.0525",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P6M",
+        "tiers": [
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "5000.00",
+            "maximumValue": "1999999.00",
+            "rateApplicationMethod": "WHOLE_BALANCE",
+            "applicabilityConditions": [
+              {
+                "rateApplicabilityType": "OTHER",
+                "additionalInfo": "12 months, interest paid half yearly"
+              }
+            ]
+          }
+        ],
+        "applicabilityConditions": [
+          {
+            "rateApplicabilityType": "OTHER",
+            "additionalInfo": "Customer Relationship"
+          }
+        ],
+        "additionalValue": "P12M",
+        "additionalInfo": "12 months, interest paid half yearly",
+        "additionalInfoUri": "https://www.nab.com.au/personal/interest-rates-fees-and-charges/indicator-rates-selected-term-deposit-products"
+      },
+      {
+        "depositRateType": "FIXED",
+        "rate": "0.052",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P3M",
+        "tiers": [
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "5000.00",
+            "maximumValue": "1999999.00",
+            "rateApplicationMethod": "WHOLE_BALANCE",
+            "applicabilityConditions": [
+              {
+                "rateApplicabilityType": "OTHER",
+                "additionalInfo": "12 months, interest paid quarterly"
+              }
+            ]
+          }
+        ],
+        "applicabilityConditions": [
+          {
+            "rateApplicabilityType": "OTHER",
+            "additionalInfo": "Customer Relationship"
+          }
+        ],
+        "additionalValue": "P12M",
+        "additionalInfo": "12 months, interest paid quarterly",
+        "additionalInfoUri": "https://www.nab.com.au/personal/interest-rates-fees-and-charges/indicator-rates-selected-term-deposit-products"
+      },
+      {
+        "depositRateType": "FIXED",
+        "rate": "0.052",
+        "calculationFrequency": "P1D",
+        "applicationType": "PERIODIC",
+        "applicationFrequency": "P1M",
+        "tiers": [
+          {
+            "name": "Amount",
+            "unitOfMeasure": "DOLLAR",
+            "minimumValue": "5000.00",
+            "maximumValue": "1999999.00",
+            "rateApplicationMethod": "WHOLE_BALANCE",
+            "applicabilityConditions": [
+              {
+                "rateApplicabilityType": "OTHER",
+                "additionalInfo": "12 months, interest paid monthly"
+              }
+            ]
+          }
+        ],
+        "applicabilityConditions": [
+          {
+            "rateApplicabilityType": "OTHER",
+            "additionalInfo": "Customer Relationship"
+          }
+        ],
+        "additionalValue": "P12M",
+        "additionalInfo": "12 months, interest paid monthly",
+        "additionalInfoUri": "https://www.nab.com.au/personal/interest-rates-fees-and-charges/indicator-rates-selected-term-deposit-products"
+      }
+    ]
+  }
+}

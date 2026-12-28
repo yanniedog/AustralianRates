@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { INTEREST_PAYMENTS } from '../src/constants'
+import { buildFinanceChecks } from '../../../tools/node-scripts/src/integrity/data-integrity-audit-prod'
 import {
   buildIntegrityRunbookSpecs,
   includesLimit20,
@@ -42,6 +44,18 @@ import {
   isSafeRawLinkageInsertSql,
   parseRepairRawLinkageProdConfig,
 } from '../../../tools/node-scripts/src/integrity/repair-raw-linkage-prod'
+
+describe('term deposit integrity comparisons', () => {
+  it.each(['historical', 'latest'] as const)('checks every periodic interval in %s counts and samples', scope => {
+    const check = buildFinanceChecks().find(item => item.check === `${scope}_term_deposits_at_maturity_below_periodic_payments`)
+    const expected = INTEREST_PAYMENTS.filter(value => !['at_maturity', 'unknown', 'conflicting'].includes(value))
+    for (const sql of [check?.count.sql, check?.sample?.sql]) {
+      const predicate = sql?.match(/p\.interest_payment IN \(([^)]+)\)/)?.[1]
+      expect(predicate?.split(', ').map(value => value.replaceAll("'", ''))).toEqual(expected)
+      expect(sql).toContain("m.interest_payment = 'at_maturity'")
+    }
+  })
+})
 
 function makeTempFile(prefix: string, name: string, contents = ''): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
