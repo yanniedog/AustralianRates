@@ -11,9 +11,10 @@ export async function cdrDetailPayloadUnchangedForLatestRow(
   current: Record<string, unknown>,
   row: { cdrProductDetailJson?: string | null },
 ): Promise<boolean> {
-  const json = row.cdrProductDetailJson?.trim()
-  if (!json) return true
+  const json = row.cdrProductDetailJson
+  if (!json?.trim()) return true
   const stored = String(current.cdr_product_detail_hash ?? '').trim()
+  // Match storeCdrDetailPayload, including any trailing newline in the response.
   const next = await sha256HexFromText(json)
   return stored === next
 }
