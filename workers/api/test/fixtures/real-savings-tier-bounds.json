@@ -1,0 +1,47 @@
+[
+  {
+    "bank_name": "Great Southern Bank",
+    "product_name": "Business+ Saver",
+    "product_id": "c6821563-815b-4e53-89cc-6054bf119647",
+    "collection_date": "2026-11-03",
+    "deposit_tier": "$5.0k-$1000.0m",
+    "min_balance": 4999.99,
+    "max_balance": 999999999.99
+  },
+  {
+    "bank_name": "Great Southern Bank",
+    "product_name": "Business+ Saver",
+    "product_id": "c6821563-815b-4e53-89cc-6054bf119647",
+    "collection_date": "2026-11-02",
+    "deposit_tier": "$0-$5.0k",
+    "min_balance": 0,
+    "max_balance": 4999.99
+  },
+  {
+    "bank_name": "Bank of Melbourne",
+    "product_name": "Business Access Saver",
+    "product_id": "BOMSavBusBusinessAccessSaver",
+    "collection_date": "2026-12-16",
+    "deposit_tier": "$0-$5.0k",
+    "min_balance": 0,
+    "max_balance": 4999
+  },
+  {
+    "bank_name": "ING",
+    "product_name": "Savings Booster",
+    "product_id": "68a5c23f-36d8-42fe-b55b-a4849b815448",
+    "collection_date": "2026-11-02",
+    "deposit_tier": "$2.0m-$1000000.0m",
+    "min_balance": 2000000.01,
+    "max_balance": 999999999999.99
+  },
+  {
+    "bank_name": "Suncorp Bank",
+    "product_name": "Business Premium Account",
+    "product_id": "BPA",
+    "collection_date": "2026-10-21",
+    "deposit_tier": "$500k-$1000000.0m",
+    "min_balance": 500000,
+    "max_balance": 999999999999
+  }
+]
