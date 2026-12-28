@@ -13,6 +13,7 @@ import { publicRoutes } from './routes/public'
 import { savingsPublicRoutes } from './routes/savings-public'
 import { tdPublicRoutes } from './routes/td-public'
 import type { AppContext, EnvBindings, IngestMessage } from './types'
+import { withNoStore } from './utils/http'
 import { flushBufferedLogs, initLogger, log } from './utils/logger'
 import { createD1BudgetTracker, withD1BudgetTracking, type D1WorkloadClass } from './utils/d1-budget'
 
@@ -29,6 +30,13 @@ function parseConfiguredOrigins(raw: string | undefined): string[] {
     ),
   )
 }
+
+// A public handler may set its success TTL before validation or a D1 read.
+// Check the final status after Hono has also handled any thrown error.
+app.use('*', async (c, next) => {
+  await next()
+  if (c.res.status >= 400) withNoStore(c)
+})
 
 app.use('*', async (c, next) => {
   initLogger(c.env.DB)
