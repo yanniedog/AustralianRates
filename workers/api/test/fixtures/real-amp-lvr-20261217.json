@@ -1,0 +1,83 @@
+{
+  "source": "https://www.amp.com.au/graphql/execute.json/amp-2024/variables",
+  "retrieved": "2026-12-17T08:03:40Z",
+  "sourceSha256": "21a26354226e681a4c12a6949a31e26ca4ba78835ffcae48b5e7dee30bcb77d1",
+  "data": {
+    "variableList": {
+      "items": [
+        {
+          "key": "amp_first_1yr_fixed_gt80_to_lteg90_lvr_inv_io_comparision",
+          "value": {
+            "plaintext": "6.89"
+          }
+        },
+        {
+          "key": "amp_first_1yr_fixed_gt80_to_lteg90_lvr_inv_io_interest",
+          "value": {
+            "plaintext": "7.33"
+          }
+        },
+        {
+          "key": "amp_first_1yr_fixed_gt90_to_lteg95_lvr_inv_p_i_comparision",
+          "value": {
+            "plaintext": "7.51"
+          }
+        },
+        {
+          "key": "amp_first_1yr_fixed_gt90_to_lteg95_lvr_inv_p_i_interest",
+          "value": {
+            "plaintext": "7.23"
+          }
+        },
+        {
+          "key": "essential_gteq_250k_lt_750k_gt50_to_lteg60_lvr_inv_p_i_comparision",
+          "value": {
+            "plaintext": "6.62"
+          }
+        },
+        {
+          "key": "essential_gteq_250k_lt_750k_gt50_to_lteg60_lvr_inv_p_i_interest",
+          "value": {
+            "plaintext": "6.59"
+          }
+        },
+        {
+          "key": "essential_gteq_250k_lt_750k_gt60_to_lteg80_lvr_inv_p_i_comparision",
+          "value": {
+            "plaintext": "6.75"
+          }
+        },
+        {
+          "key": "essential_gteq_250k_lt_750k_gt60_to_lteg80_lvr_inv_p_i_interest",
+          "value": {
+            "plaintext": "6.72"
+          }
+        },
+        {
+          "key": "essential_gteq_250k_lt_750k_lteg50_lvr_inv_p_i_comparision",
+          "value": {
+            "plaintext": "6.62"
+          }
+        },
+        {
+          "key": "essential_gteq_250k_lt_750k_lteg50_lvr_inv_p_i_interest",
+          "value": {
+            "plaintext": "6.59"
+          }
+        },
+        {
+          "key": "prof_loc_lt500k_gt60_lteg70_lvr_oo_io_comparision",
+          "value": {
+            "plaintext": "7.56"
+          }
+        },
+        {
+          "key": "prof_loc_lt500k_gt60_lteg70_lvr_oo_io_interest",
+          "value": {
+            "plaintext": "7.34"
+          }
+        }
+      ]
+    }
+  }
+}

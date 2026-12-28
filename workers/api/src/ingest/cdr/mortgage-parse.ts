@@ -75,6 +75,7 @@ function parseLvrFromText(text: string): { min: number | null; max: number | nul
 }
 
 function parseNumericConstraintValue(value: unknown): number | null {
+  if ((typeof value !== 'string' && typeof value !== 'number') || String(value).trim() === '') return null
   const raw = Number(value)
   return Number.isFinite(raw) ? raw : null
 }
@@ -115,6 +116,13 @@ function rateVariantSignature(rate: JsonRecord): string {
     .join('|')
 }
 
+function isLvrTier(tier: JsonRecord): boolean {
+  const unit = getText(tier.unitOfMeasure).trim().toUpperCase()
+  if (unit && unit !== 'PERCENT') return false
+  const name = getText(tier.name).toLowerCase()
+  return /\b(?:lvr|ltv|loan[ -]to[ -]value)\b/.test(name)
+}
+
 function inferLvrBoundsFromSiblingRates(rate: JsonRecord, rates: JsonRecord[]): { min: number | null; max: number | null } | null {
   const signature = rateVariantSignature(rate)
   let inferredMax: number | null = null
@@ -124,6 +132,7 @@ function inferLvrBoundsFromSiblingRates(rate: JsonRecord, rates: JsonRecord[]): 
     const siblingTierBounds = siblingBounds ?? (() => {
       const tiers = asArray(sibling.tiers).filter(isRecord)
       for (const tier of tiers) {
+        if (!isLvrTier(tier)) continue
         const minimumValue = parseNumericConstraintValue(tier.minimumValue)
         const maximumValue = parseNumericConstraintValue(tier.maximumValue)
         if (minimumValue != null || maximumValue != null) {
@@ -154,10 +163,9 @@ function parseLvrBounds(rate: JsonRecord, detail: JsonRecord, allRates: JsonReco
 
   const tiers = asArray(rate.tiers).filter(isRecord)
   for (const tier of tiers) {
-    const tierName = pickText(tier, ['name', 'unitOfMeasure', 'rateApplicationMethod']).toLowerCase()
-    if (!tierName.includes('lvr') && !tierName.includes('loan to value')) continue
-    const min = Number.isFinite(Number(tier.minimumValue)) ? Number(tier.minimumValue) : null
-    const max = Number.isFinite(Number(tier.maximumValue)) ? Number(tier.maximumValue) : null
+    if (!isLvrTier(tier)) continue
+    const min = parseNumericConstraintValue(tier.minimumValue)
+    const max = parseNumericConstraintValue(tier.maximumValue)
     if (min != null || max != null) return { min, max }
   }
 
@@ -223,6 +231,21 @@ function structuredRepaymentText(rate: JsonRecord, detail: JsonRecord): string {
 
 function structuredPurposeText(rate: JsonRecord, detail: JsonRecord): string {
   return `${pickText(rate, ['loanPurpose'])} ${pickText(detail, ['loanPurpose'])}`.trim()
+}
+
+// A fixed product can have several durations in the same CDR response.
+// Keep the structured rate term ahead of product text and reversion language.
+function mortgageStructure(type: string, duration: string, fallback: string): NormalizedRateRow['rateStructure'] {
+  if (type === 'FIXED') {
+    switch (duration.trim().toUpperCase()) {
+      case 'P1Y': case 'P12M': return 'fixed_1yr'
+      case 'P2Y': case 'P24M': return 'fixed_2yr'
+      case 'P3Y': case 'P36M': return 'fixed_3yr'
+      case 'P4Y': case 'P48M': return 'fixed_4yr'
+      case 'P5Y': case 'P60M': return 'fixed_5yr'
+    }
+  }
+  return normalizeRateStructure(fallback)
 }
 
 export function parseRatesFromDetail(input: {
@@ -292,7 +315,7 @@ export function parseRatesFromDetail(input: {
         productName,
         securityPurpose,
         repaymentType: normalizeRepaymentType(repaymentText),
-        rateStructure: normalizeRateStructure(rateStructureText),
+        rateStructure: mortgageStructure(lendingRateType, getText(rate.additionalValue), rateStructureText),
         lvrTier: lvrResult.tier,
         featureSet: normalizeFeatureSet(`${productName} ${contextText}`, annualFee),
         hasOffsetAccount: detectExplicitOffsetAccountValue(detail, rate),

@@ -68,11 +68,27 @@ function inferRateStructure(base: string): RateStructure {
 }
 
 function inferLvrTier(base: string): LvrTier {
-  if (/gt80_to_lteg90/.test(base)) return 'lvr_85-90%'
-  if (/gt70_to_lteg80|gt70_lteg_80/.test(base)) return 'lvr_70-80%'
-  if (/gt60_to_lteg70|gt60_lteg_70/.test(base)) return 'lvr_60-70%'
-  if (/gt50_to_lteg60|gt50_lteg_60|lteg50|lteg_50|lteg60|lteg_60/.test(base)) return 'lvr_=60%'
-  return 'lvr_80-85%'
+  // The amount qualifier (for example gt_500k) is independent of the LVR.
+  // Require exactly one complete, supported band before the '_lvr' marker.
+  if (base.split('_lvr').length !== 2) return 'lvr_unspecified'
+  const range = base.match(/_gt_?(\d+)_(?:to_)?lteg_?(\d+)_lvr(?:_|$)/)
+  if (range) {
+    switch (`${range[1]}-${range[2]}`) {
+      case '50-60': return 'lvr_50-60%'
+      case '60-70': return 'lvr_60-70%'
+      case '60-80': return 'lvr_60-80%'
+      case '70-80': return 'lvr_70-80%'
+      case '80-85': return 'lvr_80-85%'
+      case '80-90': return 'lvr_80-90%'
+      case '85-90': return 'lvr_85-90%'
+      case '90-95': return 'lvr_90-95%'
+      default: return 'lvr_unspecified'
+    }
+  }
+  if (/_gt_?\d+_(?:to_)?lteg/.test(base)) return 'lvr_unspecified'
+  if (/_lteg_?50_lvr(?:_|$)/.test(base)) return 'lvr_0-50%'
+  if (/_lteg_?60_lvr(?:_|$)/.test(base)) return 'lvr_=60%'
+  return 'lvr_unspecified'
 }
 
 function amountBandLabel(base: string): string | null {
@@ -80,7 +96,7 @@ function amountBandLabel(base: string): string | null {
   if (/(?:^|_)gt_?500k(?:_|$)/.test(base)) return '$500,000 to <$1,000,000'
   if (/(?:^|_)lt_?500k(?:_|$)/.test(base)) return '$100,000 to <$500,000'
   if (base.includes('gteq_750k')) return '$750,000+'
-  if (base.includes('gteq_250k_lt_750k')) return '$250,000 to <$750,000'
+  if (base.includes('gteq_250k_lt_750k') || base.includes('250k_to_749k')) return '$250,000 to <$750,000'
   return null
 }
 
@@ -117,8 +133,9 @@ function dedupePreference(base: string): number {
   return 2
 }
 
-function dedupeKey(row: Omit<NormalizedRateRow, 'productId'>): string {
+function dedupeKey(base: string, row: Omit<NormalizedRateRow, 'productId'>): string {
   return [
+    base.replace(/_gt_?(\d+)_(?:to_)?lteg_?(\d+)_lvr/, '_gt$1_to_lteg$2_lvr'),
     row.productName,
     row.securityPurpose,
     row.repaymentType,
@@ -198,7 +215,7 @@ export function parseAmpMortgageVariables(input: {
   const seen = new Set<string>()
   let deduped = 0
   for (const candidate of candidates) {
-    const key = dedupeKey(candidate.row)
+    const key = dedupeKey(candidate.base, candidate.row)
     if (seen.has(key)) {
       deduped += 1
       continue

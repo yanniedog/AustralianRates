@@ -29,7 +29,12 @@
     var SAVINGS_RATE_TYPE_ORDER = { base: 0, bonus: 1, introductory: 2, intro: 2, bundle: 3 };
     var SAVINGS_ACCOUNT_ORDER = { savings: 0, transaction: 1, at_call: 2 };
     /** LVR tier order: lowest to highest (for ribbon low/high edge). */
-    var LVR_TIER_ORDER = ['lvr_=60%', 'lvr_60-70%', 'lvr_70-80%', 'lvr_80-85%', 'lvr_85-90%', 'lvr_90-95%', 'lvr_standard_reference', 'lvr_unspecified'];
+    var LVR_TIER_ORDER = [
+        'lvr_0-50%', 'lvr_=60%', 'lvr_50-60%', 'lvr_0-70%', 'lvr_60-70%',
+        'lvr_0-80%', 'lvr_60-80%', 'lvr_70-80%', 'lvr_80-85%',
+        'lvr_0-90%', 'lvr_80-90%', 'lvr_85-90%', 'lvr_0-95%', 'lvr_80-95%', 'lvr_90-95%',
+        'lvr_0-100%', 'lvr_95-100%', 'lvr_standard_reference', 'lvr_unspecified'
+    ];
 
     function lvrTierSortIndex(lvrTier) {
         var idx = LVR_TIER_ORDER.indexOf(String(lvrTier || ''));

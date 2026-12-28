@@ -1,3 +1,4 @@
+import { LVR_TIERS } from '../../constants'
 import { legacyProductKey } from '../../utils/series-identity'
 import { ChartDataRequestError, OffsetFieldUnavailableError } from './errors'
 import {
@@ -55,16 +56,42 @@ export type HomeLoanChartResponse = {
   events: ChartEvent[]
 }
 
-function lvrTierFor(value: number): string {
+export function chartLvrTiers(value: number): string[] {
   if (!Number.isFinite(value) || value < 0 || value > 95) {
     throw new ChartDataRequestError(400, 'INVALID_LVR', 'lvr must be between 0 and 95.')
   }
-  if (value <= 60) return 'lvr_=60%'
-  if (value <= 70) return 'lvr_60-70%'
-  if (value <= 80) return 'lvr_70-80%'
-  if (value <= 85) return 'lvr_80-85%'
-  if (value <= 90) return 'lvr_85-90%'
-  return 'lvr_90-95%'
+  return LVR_TIERS.filter(tier => {
+    if (tier === 'lvr_=60%') return value <= 60
+    const range = /^lvr_(\d+)-(\d+)%$/.exec(tier)
+    if (!range) return false
+    const low = Number(range[1])
+    return (value > low || low === 0) && value <= Number(range[2])
+  })
+}
+
+function chartScope(input: HomeLoanChartInput) {
+  const tiers = chartLvrTiers(input.lvr)
+  const where = [
+    'security_purpose = ?1',
+    'repayment_type = ?2',
+    'lvr_tier IN (' + tiers.map((_, i) => `?${i + 3}`).join(', ') + ')',
+    "TRIM(COALESCE(quarantine_reason, '')) = ''",
+  ]
+  const binds: Array<string | number> = [occupancyToDb(input.occupancy), repaymentToDb(input.repaymentType), ...tiers]
+  if (input.lenders.length > 0) {
+    const placeholders = input.lenders.map((_value, index) => `?${binds.length + index + 1}`).join(', ')
+    where.push(`bank_name IN (${placeholders})`)
+    binds.push(...input.lenders)
+  }
+  if (input.startDate) {
+    where.push(`collection_date >= ?${binds.length + 1}`)
+    binds.push(input.startDate)
+  }
+  if (input.endDate) {
+    where.push(`collection_date <= ?${binds.length + 1}`)
+    binds.push(input.endDate)
+  }
+  return { where, binds }
 }
 
 function occupancyToDb(value: HomeLoanChartInput['occupancy']): string {
@@ -88,26 +115,10 @@ function buildSeriesId(row: Pick<HomeLoanChartRow, 'lender' | 'product_id' | 'se
 
 async function assertOffsetReadiness(
   db: D1Database,
-  input: HomeLoanChartInput,
-  lvrTier: string,
-  securityPurpose: string,
-  repaymentType: string,
+  scope: ReturnType<typeof chartScope>,
 ): Promise<void> {
-  const where: string[] = ['lvr_tier = ?1', 'security_purpose = ?2', 'repayment_type = ?3', 'has_offset_account IS NULL']
-  const binds: Array<string | number> = [lvrTier, securityPurpose, repaymentType]
-  if (input.lenders.length > 0) {
-    const placeholders = input.lenders.map((_value, index) => `?${binds.length + index + 1}`).join(', ')
-    where.push(`bank_name IN (${placeholders})`)
-    binds.push(...input.lenders)
-  }
-  if (input.startDate) {
-    where.push(`collection_date >= ?${binds.length + 1}`)
-    binds.push(input.startDate)
-  }
-  if (input.endDate) {
-    where.push(`collection_date <= ?${binds.length + 1}`)
-    binds.push(input.endDate)
-  }
+  const where = [...scope.where, 'has_offset_account IS NULL']
+  const { binds } = scope
   const row = await db
     .prepare(`SELECT COUNT(*) AS total FROM historical_loan_rates WHERE ${where.join(' AND ')}`)
     .bind(...binds)
@@ -126,6 +137,15 @@ async function queryLenderEvents(
   endDate?: string,
 ): Promise<ChartEvent[]> {
   if (seriesIds.length === 0) return []
+  // The same LVR may now match multiple independent published bands.
+  // Keep two date binds free under D1's 100-parameter limit.
+  if (seriesIds.length > 98) {
+    const events: ChartEvent[] = []
+    for (let i = 0; i < seriesIds.length; i += 98) {
+      events.push(...await queryLenderEvents(db, seriesIds.slice(i, i + 98), startDate, endDate))
+    }
+    return events
+  }
   const placeholders = seriesIds.map((_value, index) => `?${index + 1}`).join(', ')
   const binds: Array<string | number> = [...seriesIds]
   const where: string[] = [`series_key IN (${placeholders})`, `event_type = 'rate_change'`]
@@ -162,27 +182,9 @@ export async function queryHomeLoanChartData(
   db: D1Database,
   input: HomeLoanChartInput,
 ): Promise<HomeLoanChartResponse> {
-  const lvrTier = lvrTierFor(input.lvr)
-  const securityPurpose = occupancyToDb(input.occupancy)
-  const repaymentType = repaymentToDb(input.repaymentType)
-
-  await assertOffsetReadiness(db, input, lvrTier, securityPurpose, repaymentType)
-
-  const where: string[] = ['lvr_tier = ?1', 'security_purpose = ?2', 'repayment_type = ?3']
-  const binds: Array<string | number> = [lvrTier, securityPurpose, repaymentType]
-  if (input.lenders.length > 0) {
-    const placeholders = input.lenders.map((_value, index) => `?${binds.length + index + 1}`).join(', ')
-    where.push(`bank_name IN (${placeholders})`)
-    binds.push(...input.lenders)
-  }
-  if (input.startDate) {
-    where.push(`collection_date >= ?${binds.length + 1}`)
-    binds.push(input.startDate)
-  }
-  if (input.endDate) {
-    where.push(`collection_date <= ?${binds.length + 1}`)
-    binds.push(input.endDate)
-  }
+  const scope = chartScope(input)
+  await assertOffsetReadiness(db, scope)
+  const { where, binds } = scope
 
   const result = await db
     .prepare(
