@@ -169,6 +169,47 @@ export function buildRateChangeDataSql(
   }
 }
 
+/**
+ * Derive the canonical change set once for both the exact total and page.
+ * A left join retains the total when the requested page is empty.
+ */
+export function buildRateChangePageSql(
+  config: RateChangeDatasetConfig,
+  input: RateChangeQueryInput,
+): { sql: string; bindings: Array<string | number>; limit: number; offset: number } {
+  const maxLimit = Number.isFinite(input.maxLimit) ? Math.max(1, Math.floor(Number(input.maxLimit))) : 1000
+  const limit = safeRateChangeLimit(input.limit, 200, maxLimit)
+  const offset = safeRateChangeOffset(input.offset)
+  const includeWindow = typeof input.windowStartDate === 'string' && input.windowStartDate.length > 0
+  const { cte, bindings } = buildRateChangeCte(config)
+  return {
+    sql: `${cte},
+      scoped AS MATERIALIZED (
+        SELECT * FROM changed
+        ${includeWindow ? 'WHERE collection_date >= ?' : ''}
+      ),
+      page AS (
+        SELECT 1 AS __change_row_present, scoped.*
+        FROM scoped
+        ORDER BY changed_at DESC
+        LIMIT ? OFFSET ?
+      ),
+      totals AS (SELECT COUNT(*) AS total FROM scoped)
+      SELECT totals.total AS __change_total, page.*
+      FROM totals LEFT JOIN page ON 1 = 1
+      ORDER BY page.changed_at DESC
+    `,
+    bindings: [
+      ...bindings,
+      ...(includeWindow && input.windowStartDate ? [input.windowStartDate] : []),
+      limit,
+      offset,
+    ],
+    limit,
+    offset,
+  }
+}
+
 export function buildRateChangeIncludedCte(
   config: RateChangeDatasetConfig,
 ): { cte: string; bindings: Array<string | number> } {
