@@ -12,6 +12,16 @@ describe('parseChangeWindowQuery', () => {
     })
   })
 
+  it('affirms both window fields from the real 2026-12-25 public changes request', () => {
+    // Real seven-day changes page: evidence receipt checked at 00:13:20.432Z;
+    // the retained service response lacked both metadata fields.
+    const capturedAt = new Date('2026-12-25T00:13:20.432Z')
+    expect(parseChangeWindowQuery({ window_start: '2026-12-19', window_days: '7' }, capturedAt)).toEqual({
+      windowStartDate: '2026-12-19',
+      windowDays: 7,
+    })
+  })
+
   it('rejects invalid calendar window_start', () => {
     expect(isRealYmd('2026-02-30')).toBe(false)
     expect(parseChangeWindowQuery({ window_start: '2026-02-30', window_days: '7' }).windowStartDate).toMatch(

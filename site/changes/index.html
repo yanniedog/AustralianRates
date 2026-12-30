@@ -91,7 +91,7 @@
                     </select>
                 </label>
                 <a class="changes-week-link" href="/changes/week/">This week</a>
-                <span class="changes-status" id="changes-status">WAIT</span>
+                <span class="changes-status" id="changes-status" role="status" aria-live="polite">WAIT</span>
             </div>
             <div class="legal-badge-row changes-coverage" id="changes-coverage">
                 <span class="legal-badge">Coverage: major-lender CDR</span>
@@ -101,8 +101,10 @@
         </section>
 
         <section class="panel legal-panel changes-table-panel" aria-label="Rate change table">
+            <p class="changes-cap" id="changes-unavailable" role="status" aria-live="polite" hidden></p>
+            <p class="changes-cap" id="changes-cap" role="status" aria-live="polite" hidden></p>
             <div class="changes-table-wrap">
-                <table class="changes-table" id="changes-table">
+                <table class="changes-table" id="changes-table" aria-describedby="changes-unavailable changes-cap">
                     <thead>
                         <tr>
                             <th scope="col">Observed</th>
@@ -118,7 +120,6 @@
                     </tbody>
                 </table>
             </div>
-            <p class="changes-cap" id="changes-cap" hidden></p>
         </section>
 
         <noscript>
@@ -140,6 +141,6 @@
     <script src="../ar-guide.js?v=3e38b33fd4"></script>
     <script src="../site-variant-ui.js?v=b4ffd8ea84"></script>
     <script src="../ar-bank-brand.js?v=ed59c4d94d"></script>
-    <script src="../ar-changes.js?v=d19452bf0c"></script>
+    <script src="../ar-changes.js?v=85805279c7"></script>
 </body>
 </html>
